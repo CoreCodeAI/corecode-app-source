@@ -29,7 +29,8 @@ import { useSystemConfig } from '@/hooks/use-system-config'
 import { cn } from '@/lib/utils'
 
 /** Where this console's source is published, as AGPLv3 §13 requires. */
-export const CONSOLE_SOURCE_URL = 'https://github.com/CoreCodeAI/corecode-app'
+export const CONSOLE_SOURCE_URL =
+  'https://github.com/CoreCodeAI/corecode-app-source'
 export const NEW_API_URL = 'https://github.com/QuantumNous/new-api'
 
 /** The spark mark and the ИСКРА·API wordmark, as on the marketing site. */
