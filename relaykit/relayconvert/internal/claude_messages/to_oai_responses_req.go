@@ -282,6 +282,10 @@ func claudeToolChoiceToResponses(value any) (json.RawMessage, json.RawMessage, e
 	return toolChoice, parallelToolCalls, nil
 }
 
+// claudeToolResultToResponsesOutput maps tool_result content onto a
+// function_call_output output: a string, or an array of input_text, input_image
+// and input_file parts. Responses answers 400 to any other part type, so a block
+// without an equivalent becomes text.
 func claudeToolResultToResponsesOutput(content any) (any, error) {
 	if content == nil {
 		return "", nil
@@ -289,33 +293,110 @@ func claudeToolResultToResponsesOutput(content any) (any, error) {
 	if text, ok := content.(string); ok {
 		return text, nil
 	}
-	blocks, err := kitutil.Any2Type[[]dto.ClaudeMediaMessage](content)
-	if err != nil {
-		return content, nil
-	}
-	parts := make([]map[string]any, 0, len(blocks))
-	for _, block := range blocks {
-		switch block.Type {
-		case "text", "input_text":
-			parts = append(parts, map[string]any{"type": "input_text", "text": block.GetText()})
-		case "image":
-			if source := claudeSourceURL(block.Source); source != "" {
-				parts = append(parts, map[string]any{
-					"type":      "input_image",
-					"image_url": source,
-					"detail":    relaymedia.DefaultResponsesImageDetail,
-				})
-			}
-		case "document":
-			if source := claudeSourceURL(block.Source); source != "" {
-				parts = append(parts, map[string]any{"type": "input_file", "file_data": source})
-			}
+	blocks, ok := content.([]any)
+	if !ok {
+		var err error
+		if blocks, err = kitutil.Any2Type[[]any](content); err != nil {
+			return claudeContentToText(content)
 		}
 	}
-	if len(parts) == 0 {
-		return content, nil
+	parts := make([]map[string]any, 0, len(blocks))
+	for _, rawBlock := range blocks {
+		// Blocks are parsed one by one: a search_result carries a string source,
+		// which fails to parse and would take its neighbors with it.
+		block, err := kitutil.Any2Type[dto.ClaudeMediaMessage](rawBlock)
+		if err != nil {
+			block = dto.ClaudeMediaMessage{}
+		}
+		if block.Type == "input_image" || block.Type == "input_file" {
+			// Already a Responses part.
+			if part, ok := rawBlock.(map[string]any); ok {
+				parts = append(parts, part)
+				continue
+			}
+		}
+		source := claudeSourceURL(block.Source)
+		switch {
+		case block.Type == "text" || block.Type == "input_text":
+			parts = append(parts, map[string]any{"type": "input_text", "text": block.GetText()})
+		case block.Type == "image" && source != "":
+			parts = append(parts, map[string]any{
+				"type":      "input_image",
+				"image_url": source,
+				"detail":    relaymedia.DefaultResponsesImageDetail,
+			})
+		case block.Type == "document" && source != "":
+			parts = append(parts, map[string]any{"type": "input_file", "file_data": source})
+		case block.Type == "tool_reference" && block.ToolName != "":
+			parts = append(parts, map[string]any{"type": "input_text", "text": foundToolText + block.ToolName})
+		default:
+			text, err := claudeContentToText(rawBlock)
+			if err != nil {
+				return nil, err
+			}
+			parts = append(parts, map[string]any{"type": "input_text", "text": text})
+		}
 	}
 	return parts, nil
+}
+
+const (
+	// foundToolText and the tool's name stand for a tool_reference block. The tool
+	// itself is among the request's tools, deferred or not.
+	foundToolText     = "Found tool: "
+	omittedBase64Text = "[base64 data omitted]"
+	// base64Characters covers standard, URL-safe and line-wrapped base64.
+	base64Characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_=\r\n"
+	// minBareBase64Bytes keeps identifiers and hashes, which also use only the
+	// base64 alphabet, in the text.
+	minBareBase64Bytes = 256
+)
+
+// claudeContentToText renders tool result content that has no equivalent in the
+// target protocol as JSON text. Base64 payloads are left out: the upstream would
+// count and bill them as text tokens.
+func claudeContentToText(content any) (string, error) {
+	// The round trip copies the content, so the request keeps its payloads for a
+	// retry on another channel.
+	copied, err := kitutil.Any2Type[any](content)
+	if err != nil {
+		return "", err
+	}
+	text, err := kitutil.Marshal(omitBase64(copied))
+	if err != nil {
+		return "", err
+	}
+	return string(text), nil
+}
+
+// omitBase64 replaces base64 payloads inside a decoded JSON value, in place. A
+// "text" member is what the model is meant to read and stays as it is.
+func omitBase64(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, member := range v {
+			switch {
+			case key == "text":
+			case key == "data" && v["type"] == "base64":
+				v[key] = omittedBase64Text
+			default:
+				v[key] = omitBase64(member)
+			}
+		}
+	case []any:
+		for i := range v {
+			v[i] = omitBase64(v[i])
+		}
+	case string:
+		header, _, isDataURL := strings.Cut(v, ",")
+		if isDataURL && strings.HasPrefix(header, "data:") && strings.HasSuffix(header, ";base64") {
+			return omittedBase64Text
+		}
+		if len(v) >= minBareBase64Bytes && strings.Trim(v, base64Characters) == "" {
+			return omittedBase64Text
+		}
+	}
+	return value
 }
 
 func claudeSourceURL(source *dto.ClaudeMessageSource) string {

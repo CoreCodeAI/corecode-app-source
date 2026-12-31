@@ -49,6 +49,8 @@ type ClaudeMediaMessage struct {
 	Input     any    `json:"input,omitempty"`
 	Content   any    `json:"content,omitempty"`
 	ToolUseId string `json:"tool_use_id,omitempty"`
+	// ToolName is the tool a tool_reference block in a tool result points to.
+	ToolName string `json:"tool_name,omitempty"`
 }
 
 func (c *ClaudeMediaMessage) SetText(s string) {

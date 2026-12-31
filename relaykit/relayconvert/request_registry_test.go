@@ -3,6 +3,7 @@ package relayconvert
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/MoeForge/moego/ojson"
@@ -387,6 +388,117 @@ func TestConvertRequestClaudeToResponsesDefaultsImageDetail(t *testing.T) {
 			{"type":"input_image","image_url":"data:image/png;base64,`+imageData+`","detail":"auto"}
 		]}
 	]`, string(responsesReq.Input))
+}
+
+func TestConvertRequestClaudeToResponsesToolResultOutput(t *testing.T) {
+	const imageData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+Xoy8AAAAASUVORK5CYII="
+	blob := strings.Repeat("QUJD", 128)
+
+	// Outputs are compared as exact bytes: a changed byte in earlier turns costs
+	// the client its upstream prompt cache.
+	tests := []struct {
+		name    string
+		content string
+		want    string
+	}{
+		{
+			name:    "one tool reference",
+			content: `[{"type":"tool_reference","tool_name":"get_weather"}]`,
+			want:    `[{"text":"Found tool: get_weather","type":"input_text"}]`,
+		},
+		{
+			name:    "several tool references keep their order",
+			content: `[{"type":"tool_reference","tool_name":"get_weather"},{"type":"tool_reference","tool_name":"book_flight"},{"type":"tool_reference","tool_name":"add_event"}]`,
+			want:    `[{"text":"Found tool: get_weather","type":"input_text"},{"text":"Found tool: book_flight","type":"input_text"},{"text":"Found tool: add_event","type":"input_text"}]`,
+		},
+		{
+			name:    "tool references between text and image",
+			content: `[{"type":"text","text":"2 matches"},{"type":"tool_reference","tool_name":"get_weather"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + imageData + `"}},{"type":"tool_reference","tool_name":"book_flight"}]`,
+			want:    `[{"text":"2 matches","type":"input_text"},{"text":"Found tool: get_weather","type":"input_text"},{"detail":"auto","image_url":"data:image/png;base64,` + imageData + `","type":"input_image"},{"text":"Found tool: book_flight","type":"input_text"}]`,
+		},
+		{
+			name:    "tool reference without a name",
+			content: `[{"type":"tool_reference"}]`,
+			want:    `[{"text":"{\"type\":\"tool_reference\"}","type":"input_text"}]`,
+		},
+		{
+			name:    "search result beside text",
+			content: `[{"type":"text","text":"1 match"},{"type":"search_result","source":"https://example.com/a","title":"A","content":[{"type":"text","text":"body"}]}]`,
+			want:    `[{"text":"1 match","type":"input_text"},{"text":"{\"content\":[{\"text\":\"body\",\"type\":\"text\"}],\"source\":\"https://example.com/a\",\"title\":\"A\",\"type\":\"search_result\"}","type":"input_text"}]`,
+		},
+		{
+			name:    "image and document without data",
+			content: `[{"type":"image","source":{"type":"file","file_id":"file_1"}},{"type":"document"}]`,
+			want:    `[{"text":"{\"source\":{\"file_id\":\"file_1\",\"type\":\"file\"},\"type\":\"image\"}","type":"input_text"},{"text":"{\"type\":\"document\"}","type":"input_text"}]`,
+		},
+		{
+			name:    "binary data of an unknown block stays out of the text",
+			content: `[{"type":"document","source":{"type":"content","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + imageData + `"}},{"type":"text","text":"` + blob + `"}]}},{"type":"resource","blob":"` + blob + `","uri":"data:image/png;base64,` + imageData + `"}]`,
+			want:    `[{"text":"{\"source\":{\"content\":[{\"source\":{\"data\":\"[base64 data omitted]\",\"media_type\":\"image/png\",\"type\":\"base64\"},\"type\":\"image\"},{\"text\":\"` + blob + `\",\"type\":\"text\"}],\"type\":\"content\"},\"type\":\"document\"}","type":"input_text"},{"text":"{\"blob\":\"[base64 data omitted]\",\"type\":\"resource\",\"uri\":\"[base64 data omitted]\"}","type":"input_text"}]`,
+		},
+		{
+			name:    "content that is no array",
+			content: `{"type":"text","text":"done"}`,
+			want:    `"{\"text\":\"done\",\"type\":\"text\"}"`,
+		},
+		{
+			name:    "string",
+			content: `"done"`,
+			want:    `"done"`,
+		},
+		{
+			name:    "null",
+			content: `null`,
+			want:    `""`,
+		},
+		{
+			name:    "empty array",
+			content: `[]`,
+			want:    `[]`,
+		},
+		{
+			name:    "Responses image and file parts",
+			content: `[{"type":"input_image","image_url":"data:image/png;base64,` + imageData + `"},{"type":"input_file","file_id":"file_1"}]`,
+			want:    `[{"image_url":"data:image/png;base64,` + imageData + `","type":"input_image"},{"file_id":"file_1","type":"input_file"}]`,
+		},
+		{
+			name:    "text, image and document",
+			content: `[{"type":"text","text":"a"},{"type":"text","text":""},{"type":"image","source":{"type":"url","url":"https://example.com/a.png"}},{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0="}}]`,
+			want:    `[{"text":"a","type":"input_text"},{"text":"","type":"input_text"},{"detail":"auto","image_url":"https://example.com/a.png","type":"input_image"},{"file_data":"data:application/pdf;base64,JVBERi0=","type":"input_file"}]`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var req dto.ClaudeRequest
+			require.NoError(t, kitutil.Unmarshal([]byte(`{
+				"model":"gpt-test",
+				"tools":[
+					{"name":"tool_search","description":"Find tools","input_schema":{"type":"object"}},
+					{"name":"get_weather","description":"Weather","input_schema":{"type":"object"},"defer_loading":true}
+				],
+				"messages":[{"role":"user","content":[{"type":"tool_result","tool_use_id":"call_1","content":`+tt.content+`}]}]
+			}`), &req))
+			before, err := kitutil.Marshal(req)
+			require.NoError(t, err)
+
+			result, err := ConvertRequestByID(context.Background(), nil, ConverterClaudeMessagesToOpenAIResponses, &req)
+			require.NoError(t, err)
+			responsesReq, ok := result.Value.(*dto.OpenAIResponsesRequest)
+			require.True(t, ok)
+			assert.Equal(t, `[{"call_id":"call_1","output":`+tt.want+`,"type":"function_call_output"}]`, string(responsesReq.Input))
+			// A deferred tool is sent like any other, so the model can call a found tool.
+			assert.JSONEq(t, `[
+				{"type":"function","name":"tool_search","description":"Find tools","parameters":{"type":"object"}},
+				{"type":"function","name":"get_weather","description":"Weather","parameters":{"type":"object"}}
+			]`, string(responsesReq.Tools))
+
+			// A retry on another channel converts the same request again.
+			after, err := kitutil.Marshal(req)
+			require.NoError(t, err)
+			assert.Equal(t, string(before), string(after))
+		})
+	}
 }
 
 func TestConvertRequestClaudeToResponsesDropsIncompatibleContextManagement(t *testing.T) {

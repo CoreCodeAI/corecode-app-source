@@ -64,6 +64,26 @@ func TestClaudeMessagesRequestToOpenAIChatToolResultContent(t *testing.T) {
 			content:     []dto.ClaudeMediaMessage{textBlock("see doc"), {Type: "document", Data: "opaque"}},
 			wantContent: `[{"type":"text","text":"see doc"},{"type":"document","data":"opaque"}]`,
 		},
+		{
+			name: "tool references join the text and leave the image an image",
+			content: []any{
+				map[string]any{"type": "tool_reference", "tool_name": "get_weather"},
+				map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": imageData}},
+				map[string]any{"type": "tool_reference", "tool_name": "book_flight"},
+			},
+			wantContent: "Found tool: get_weather\nFound tool: book_flight",
+			wantImages:  []string{dataURL},
+		},
+		{
+			name: "search result keeps its content",
+			content: []any{
+				map[string]any{"type": "search_result", "source": "https://example.com/a", "title": "A", "content": []any{
+					map[string]any{"type": "text", "text": "body"},
+				}},
+				map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": imageData}},
+			},
+			wantContent: `[{"type":"search_result","source":"https://example.com/a","title":"A","content":[{"type":"text","text":"body"}]},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"[base64 data omitted]"}}]`,
+		},
 	}
 
 	for _, tt := range tests {

@@ -256,8 +256,15 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 					if mediaMsg.IsStringContent() {
 						oaiToolMessage.SetStringContent(mediaMsg.GetStringContent())
 					} else {
-						content, media := claudeToolResultToChat(mediaMsg.ParseMediaContent())
-						oaiToolMessage.SetStringContent(content)
+						result := dto.ClaudeMessage{Content: mediaMsg.Content}
+						var text string
+						var media []dto.MediaContent
+						if blocks, err := result.ParseContent(); err == nil {
+							text, media = claudeToolResultToChat(blocks)
+						} else if text, err = claudeContentToText(mediaMsg.Content); err != nil {
+							return nil, fmt.Errorf("messages[%d].content[%d].content: %w", messageIndex, blockIndex, err)
+						}
+						oaiToolMessage.SetStringContent(text)
 						// A Chat tool message only carries text. Images from the tool result
 						// join the user message this Claude message becomes, which lands right
 						// after the tool batch and keeps the tool messages contiguous.
@@ -287,9 +294,10 @@ func ClaudeMessagesRequestToOpenAIChat(ctx context.Context, claudeRequest dto.Cl
 }
 
 // claudeToolResultToChat maps a structured tool_result content array onto Chat Completions,
-// where a tool message may only carry text. Text blocks stay on the tool message and image
-// blocks come back in Chat shape for the caller to place on the following user message;
-// stringifying them instead would hand base64 image data to the upstream text tokenizer.
+// where a tool message may only carry text. Text blocks and tool references stay on the tool
+// message and image blocks come back in Chat shape for the caller to place on the following
+// user message; stringifying them instead would hand base64 image data to the upstream text
+// tokenizer.
 // Arrays holding any other block type keep the historical stringified form so nothing is lost.
 func claudeToolResultToChat(blocks []dto.ClaudeMediaMessage) (string, []dto.MediaContent) {
 	texts := make([]string, 0, len(blocks))
@@ -300,6 +308,8 @@ func claudeToolResultToChat(blocks []dto.ClaudeMediaMessage) (string, []dto.Medi
 			if text := block.GetText(); text != "" {
 				texts = append(texts, text)
 			}
+		case block.Type == "tool_reference" && block.ToolName != "":
+			texts = append(texts, foundToolText+block.ToolName)
 		case block.Type == "image":
 			url := claudeImageSourceURL(block.Source)
 			if url == "" {
