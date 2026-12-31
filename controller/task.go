@@ -259,16 +259,7 @@ func legacyVideoAvailable(task *model.Task) bool {
 		strings.TrimSpace(task.GetResultURL()) == "" {
 		return false
 	}
-	switch constant.NormalizeTaskAction(task.Action) {
-	case constant.TaskActionImageToVideo,
-		constant.TaskActionTextToVideo,
-		constant.TaskActionFirstTailToVideo,
-		constant.TaskActionReferenceToVideo,
-		constant.TaskActionRemix:
-		return true
-	default:
-		return false
-	}
+	return constant.IsVideoTaskAction(task.Action)
 }
 
 func getTaskForArtifactRequest(c *gin.Context, taskID string) (*model.Task, bool, error) {

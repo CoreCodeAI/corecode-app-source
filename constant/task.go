@@ -35,3 +35,18 @@ func NormalizeTaskAction(action string) string {
 	}
 	return action
 }
+
+// IsVideoTaskAction reports whether a task action, canonical or legacy, makes
+// a video, which is downloaded at the task's video content address.
+func IsVideoTaskAction(action string) bool {
+	switch NormalizeTaskAction(action) {
+	case TaskActionImageToVideo,
+		TaskActionTextToVideo,
+		TaskActionFirstTailToVideo,
+		TaskActionReferenceToVideo,
+		TaskActionRemix:
+		return true
+	default:
+		return false
+	}
+}

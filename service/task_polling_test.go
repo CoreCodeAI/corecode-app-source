@@ -18,6 +18,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1311,5 +1312,52 @@ func TestRunTaskPollingOnceSeparatesReusedUpstreamIDs(t *testing.T) {
 		assert.EqualValues(t, model.TaskStatusSuccess, stored.Status, original.TaskID)
 		assert.Equal(t, original.ChannelId, stored.ChannelId)
 		assert.Equal(t, original.PrivateData.CredentialAccount, stored.PrivateData.CredentialAccount)
+	}
+}
+
+// A batch plugin may name no result URL. A successful video task is then
+// recorded at its content address, as a task polled on its own is.
+func TestUpdateBatchTasksRecordsTheResultURL(t *testing.T) {
+	previousAddress := system_setting.ServerAddress
+	system_setting.ServerAddress = "https://gateway.example.com"
+	t.Cleanup(func() { system_setting.ServerAddress = previousAddress })
+	const contentURL = "https://gateway.example.com/v1/videos/task_batch_url/content"
+
+	testCases := []struct {
+		name    string
+		action  string
+		status  model.TaskStatus
+		url     string
+		wantURL string
+	}{
+		{name: "video success without a URL", action: constant.TaskActionTextToVideo, status: model.TaskStatusSuccess, wantURL: contentURL},
+		{name: "legacy video action", action: "generate", status: model.TaskStatusSuccess, wantURL: contentURL},
+		{name: "plugin URL is kept", action: constant.TaskActionImageToVideo, status: model.TaskStatusSuccess, url: "https://media.example.com/v.mp4", wantURL: "https://media.example.com/v.mp4"},
+		// A batch query stores only the data its plugin returns, so this may be
+		// the only copy of the video.
+		{name: "data URL is kept", action: constant.TaskActionTextToVideo, status: model.TaskStatusSuccess, url: "data:video/mp4;base64,AAAA", wantURL: "data:video/mp4;base64,AAAA"},
+		{name: "music has no video address", action: "MUSIC", status: model.TaskStatusSuccess},
+		{name: "failure", action: constant.TaskActionTextToVideo, status: model.TaskStatusFailure},
+		{name: "in progress", action: constant.TaskActionTextToVideo, status: model.TaskStatusInProgress},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			truncate(t)
+			const channelID = 611
+			seedTaskPollingChannel(t, channelID, true)
+			task := seedPollingTask(t, channelID, "task_batch_url", "upstream_batch_url")
+			task.Action = testCase.action
+			require.NoError(t, model.DB.Save(task).Error)
+
+			adaptor := &scriptedBatchPollingAdaptor{results: map[string]*BatchTaskResult{
+				"upstream_batch_url": {TaskInfo: relaycommon.TaskInfo{Status: string(testCase.status), Url: testCase.url}},
+			}}
+			require.NoError(t, UpdateBatchTasks(context.Background(), adaptor, map[int][]string{channelID: {"upstream_batch_url"}}, map[string]*model.Task{"upstream_batch_url": task}))
+
+			var persisted model.Task
+			require.NoError(t, model.DB.First(&persisted, task.ID).Error)
+			assert.EqualValues(t, testCase.status, persisted.Status)
+			assert.Equal(t, testCase.wantURL, persisted.PrivateData.ResultURL)
+		})
 	}
 }

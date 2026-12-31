@@ -429,6 +429,12 @@ func pollTaskBatch(ctx context.Context, adaptor BatchTaskPollingAdaptor, channel
 		}
 		if responseItem.TaskInfo.Url != "" {
 			task.PrivateData.ResultURL = responseItem.TaskInfo.Url
+		} else if task.Status == model.TaskStatusSuccess && task.PrivateData.ResultURL == "" &&
+			constant.IsVideoTaskAction(task.Action) {
+			// A plugin may name no result URL: record the content address, as
+			// updateVideoSingleTask does. Batch queries also finish songs and
+			// lyrics, which have no video to serve there.
+			task.PrivateData.ResultURL = taskcommon.BuildProxyURL(task.TaskID)
 		}
 
 		isDone := task.Status == model.TaskStatusSuccess || task.Status == model.TaskStatusFailure
