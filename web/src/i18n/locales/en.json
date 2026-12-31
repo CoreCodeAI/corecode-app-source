@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "The channel keeps failing this model",
     "Streaming first byte timeout (seconds)": "Streaming first byte timeout (seconds)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.",
-    "Concurrency (current / limit)": "Concurrency (current / limit)"
+    "Concurrency (current / limit)": "Concurrency (current / limit)",
+    "Scheduling": "Scheduling",
+    "Toggle scheduling for {{name}}": "Toggle scheduling for {{name}}",
+    "Scheduling updated for {{name}}": "Scheduling updated for {{name}}",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Whether Sub2API can schedule the account. Other limits can still stop it.",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying."
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

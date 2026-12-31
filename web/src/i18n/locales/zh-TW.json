@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "該渠道的這個模型連續報錯",
     "Streaming first byte timeout (seconds)": "串流首位元組逾時（秒）",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "到時上游仍無任何回傳且還有其他可用渠道時，請求換到其他渠道。被放棄的那次上游仍可能計費。0 關閉此上限。",
-    "Concurrency (current / limit)": "並發（進行中/上限）"
+    "Concurrency (current / limit)": "並發（進行中/上限）",
+    "Scheduling": "調度",
+    "Toggle scheduling for {{name}}": "切換 {{name}} 的調度開關",
+    "Scheduling updated for {{name}}": "已更新 {{name}} 的調度狀態",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Sub2API 是否可以調度此帳號。其他限制仍可能讓它停止接流量。",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "目前的 Sub2API 金鑰不能修改調度狀態。請在 Sub2API 中為它授予 accounts.status 權限。",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API 未確認調度狀態已修改。請先核對目前的調度狀態，再重試。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

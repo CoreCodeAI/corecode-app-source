@@ -310,6 +310,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/site-insights/sub2api-limits":                                                  accessTokenScopeRule("ops:read"),
 	"PUT /api/site-insights/sub2api-limits/platforms/:platform":                              accessTokenScopeRule("ops:write"),
 	"PUT /api/site-insights/sub2api-limits/accounts/:account_id":                             accessTokenScopeRule("ops:write"),
+	"PUT /api/site-insights/sub2api-accounts/:account_id/schedulable":                        accessTokenScopeRule("ops:write"),
 	"GET /api/site-insights/pool-usage":                                                      accessTokenScopeRule("ops:read"),
 	"GET /api/site-insights/pool-outlook":                                                    accessTokenScopeRule("ops:read"),
 	"GET /api/site-insights/day-profile":                                                     accessTokenScopeRule("ops:read"),

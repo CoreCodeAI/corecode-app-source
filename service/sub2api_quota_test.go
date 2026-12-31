@@ -108,6 +108,7 @@ func TestSub2APIQuotaCollectPaginatesInventoryAndBatchesUsage(t *testing.T) {
 		sub2APIQuotaTestInventoryItem(501, "anthropic", "api_key"),
 		sub2APIQuotaTestInventoryItem(502, "gemini", "oauth"),
 	)
+	items[1]["schedulable"] = false
 
 	recorder := &sub2APIQuotaTestRecorder{}
 	sourceAt := sub2APIQuotaTestNow.Add(-2 * time.Minute)
@@ -172,6 +173,11 @@ func TestSub2APIQuotaCollectPaginatesInventoryAndBatchesUsage(t *testing.T) {
 	assert.Equal(t, "openai", snapshot.Accounts[2].Platform)
 	assert.Equal(t, int64(3), snapshot.Accounts[2].ID)
 	assert.True(t, snapshot.Accounts[0].Available)
+	require.NotNil(t, snapshot.Accounts[0].Schedulable)
+	assert.True(t, *snapshot.Accounts[0].Schedulable)
+	require.NotNil(t, snapshot.Accounts[1].Schedulable)
+	assert.False(t, *snapshot.Accounts[1].Schedulable)
+	assert.Equal(t, "unschedulable", snapshot.Accounts[1].Blocked)
 	assert.Equal(t, int64(105), snapshot.Accounts[104].ID)
 	require.NotNil(t, snapshot.Accounts[0].SampledAt)
 	assert.Equal(t, sourceAt, *snapshot.Accounts[0].SampledAt)
@@ -217,6 +223,13 @@ func TestSub2APIQuotaCollectPaginatesInventoryAndBatchesUsage(t *testing.T) {
 	for _, leaked := range []string{sub2APIQuotaTestKey, "account@example.invalid", "upstream-secret"} {
 		assert.NotContains(t, string(encoded), leaked)
 	}
+}
+
+func TestSub2APIQuotaSnapshotWithoutSchedulableIsUnknown(t *testing.T) {
+	var snapshot sub2APIQuotaSnapshot
+	require.NoError(t, common.Unmarshal([]byte(`{"collected_at":"2026-12-08T09:00:00Z","accounts":[{"id":1,"platform":"anthropic","available":true}]}`), &snapshot))
+	require.Len(t, snapshot.Accounts, 1)
+	assert.Nil(t, snapshot.Accounts[0].Schedulable)
 }
 
 func TestSub2APIQuotaCollectPreservesQuotaSemantics(t *testing.T) {

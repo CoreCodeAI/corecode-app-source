@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "이 모델에서 채널이 계속 실패하고 있습니다",
     "Streaming first byte timeout (seconds)": "스트리밍 첫 바이트 제한 시간(초)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "이 시간 안에 업스트림이 아무것도 보내지 않고 사용할 수 있는 다른 채널이 있으면 요청이 그 채널로 넘어갑니다. 중단된 시도도 업스트림에서 과금될 수 있습니다. 0이면 이 제한이 해제됩니다.",
-    "Concurrency (current / limit)": "동시 실행 (진행 중 / 한도)"
+    "Concurrency (current / limit)": "동시 실행 (진행 중 / 한도)",
+    "Scheduling": "스케줄링",
+    "Toggle scheduling for {{name}}": "{{name}}의 스케줄링 전환",
+    "Scheduling updated for {{name}}": "{{name}}의 스케줄링이 업데이트되었습니다",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Sub2API가 이 계정을 스케줄링할 수 있는지 여부입니다. 다른 제한으로 인해 계속 중지될 수 있습니다.",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "이 Sub2API 키로는 스케줄링을 변경할 수 없습니다. Sub2API에서 accounts.status 권한을 부여하세요.",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API가 스케줄링 변경을 확인하지 않았습니다. 다시 시도하기 전에 현재 스케줄링 상태를 확인하세요."
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

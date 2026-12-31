@@ -119,6 +119,29 @@ func SetSub2APIAccountLimits(c *gin.Context) {
 	})
 }
 
+// SetSub2APIAccountSchedulable flips one account's raw Sub2API scheduling
+// switch and returns the availability Sub2API reports after the change.
+func SetSub2APIAccountSchedulable(c *gin.Context) {
+	accountID, err := strconv.ParseInt(c.Param("account_id"), 10, 64)
+	if err != nil || accountID <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var request struct {
+		Schedulable *bool `json:"schedulable"`
+	}
+	if common.DecodeJson(c.Request.Body, &request) != nil || request.Schedulable == nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	schedule, err := service.SetSub2APIAccountSchedulable(c.Request.Context(), accountID, *request.Schedulable)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, schedule)
+}
+
 func setSub2APILimits(c *gin.Context, save func(service.Sub2APILimits) (*service.Sub2APILimitsView, error)) {
 	var request struct {
 		Limits      *service.Sub2APIWindowLimits `json:"limits"`

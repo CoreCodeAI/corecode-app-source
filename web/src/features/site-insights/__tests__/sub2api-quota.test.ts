@@ -16,7 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { api } from '@/lib/api'
 
 import {
   isObservationStale,
@@ -24,10 +26,13 @@ import {
   isWindowOld,
   parseInstant,
   quotaCounts,
+  setSub2APIAccountSchedulable,
   SUB2API_OBSERVATION_STALE_MS,
   SUB2API_SNAPSHOT_STALE_MS,
   type Sub2APIQuotaAccount,
 } from '../sub2api-quota'
+
+afterEach(() => vi.restoreAllMocks())
 
 const NOW = Date.parse('2026-12-08T12:00:00Z')
 const at = (offsetMs: number) => new Date(NOW + offsetMs).toISOString()
@@ -127,5 +132,26 @@ describe('quotaCounts', () => {
       available: 1,
       measured: 1,
     })
+  })
+})
+
+describe('setSub2APIAccountSchedulable', () => {
+  it('sends the requested switch state and returns the saved state', async () => {
+    const saved = {
+      id: 25,
+      schedulable: false,
+      available: false,
+      blocked: 'unschedulable' as const,
+    }
+    const put = vi.spyOn(api, 'put').mockResolvedValue({
+      data: { success: true, data: saved },
+    })
+    await expect(setSub2APIAccountSchedulable(25, false)).resolves.toEqual(
+      saved
+    )
+    expect(put).toHaveBeenCalledWith(
+      '/api/site-insights/sub2api-accounts/25/schedulable',
+      { schedulable: false }
+    )
   })
 })

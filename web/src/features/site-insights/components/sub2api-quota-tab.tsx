@@ -16,14 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 import { getPoolOutlook } from '../api'
@@ -57,10 +59,13 @@ import {
   isSnapshotStale,
   isWindowOld,
   parseInstant,
+  setSub2APIAccountSchedulable,
+  SUB2API_QUOTA_KEY,
   SUB2API_QUOTA_REFRESH_MS,
   type Sub2APIBlock,
   type Sub2APIQuotaAccount,
   type Sub2APIQuotaPlatform,
+  type Sub2APIQuotaView,
   type Sub2APIQuotaWindow,
   type Sub2APISnapshot,
 } from '../sub2api-quota'
@@ -161,6 +166,55 @@ function StatusBadges(props: { account: Sub2APIQuotaAccount }) {
         <Badge variant='destructive'>{t('Read failed')}</Badge>
       ) : null}
     </div>
+  )
+}
+
+function ScheduleSwitch(props: { account: Sub2APIQuotaAccount }) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const { account } = props
+  const save = useMutation({
+    mutationFn: (schedulable: boolean) =>
+      setSub2APIAccountSchedulable(account.id, schedulable),
+    onSuccess: (saved) => {
+      client.setQueryData<Sub2APIQuotaView>(SUB2API_QUOTA_KEY, (current) => {
+        if (!current?.snapshot) return current
+        return {
+          ...current,
+          snapshot: {
+            ...current.snapshot,
+            accounts: current.snapshot.accounts.map((item) =>
+              item.id === saved.id
+                ? {
+                    ...item,
+                    schedulable: saved.schedulable,
+                    available: saved.available,
+                    blocked: saved.blocked,
+                    blocked_until: saved.blocked_until,
+                  }
+                : item
+            ),
+          },
+        }
+      })
+      toast.success(
+        t('Scheduling updated for {{name}}', { name: accountName(account) })
+      )
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+  if (account.schedulable === undefined) {
+    return <span className='text-muted-foreground'>-</span>
+  }
+  return (
+    <Switch
+      checked={account.schedulable}
+      disabled={save.isPending}
+      aria-label={t('Toggle scheduling for {{name}}', {
+        name: accountName(account),
+      })}
+      onCheckedChange={(checked) => save.mutate(checked)}
+    />
   )
 }
 
@@ -904,6 +958,14 @@ function AccountsPanel(props: {
       render: (account) => <StatusBadges account={account} />,
     },
     {
+      key: 'scheduling',
+      label: t('Scheduling'),
+      hint: t(
+        'Whether Sub2API can schedule the account. Other limits can still stop it.'
+      ),
+      render: (account) => <ScheduleSwitch account={account} />,
+    },
+    {
       key: 'left',
       label: t('5-hour window'),
       sortable: true,
@@ -1044,7 +1106,10 @@ function AccountsPanel(props: {
               <span className='min-w-0 truncate text-sm font-medium'>
                 {accountName(account)}
               </span>
-              <StatusBadges account={account} />
+              <div className='flex items-center gap-2'>
+                <StatusBadges account={account} />
+                <ScheduleSwitch account={account} />
+              </div>
             </div>
             <div className='grid grid-cols-2 gap-3 text-xs'>
               <div className='grid content-start gap-0.5'>
@@ -1313,7 +1378,7 @@ function ManagementLink() {
 export function PoolTab() {
   const { t } = useTranslation()
   const query = useQuery({
-    queryKey: ['site-insights', 'sub2api-quota'],
+    queryKey: SUB2API_QUOTA_KEY,
     queryFn: getSub2APIQuota,
     refetchInterval: SUB2API_QUOTA_REFRESH_MS,
     staleTime: SUB2API_QUOTA_REFRESH_MS,

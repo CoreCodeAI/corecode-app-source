@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "このモデルでチャネルの失敗が続いています",
     "Streaming first byte timeout (seconds)": "ストリーミングの初回バイトタイムアウト（秒）",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "この時間内に上流から何も届かず、ほかに利用できるチャネルがある場合、リクエストはそのチャネルに移ります。中断した試行にも上流で課金されることがあります。0 でこの上限を無効にします。",
-    "Concurrency (current / limit)": "同時実行（進行中/上限）"
+    "Concurrency (current / limit)": "同時実行（進行中/上限）",
+    "Scheduling": "スケジュール",
+    "Toggle scheduling for {{name}}": "{{name}} のスケジュールを切り替える",
+    "Scheduling updated for {{name}}": "{{name}} のスケジュールを更新しました",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Sub2API がこのアカウントをスケジュールできるかどうか。他の制限によって停止する場合があります。",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "この Sub2API キーではスケジュールを変更できません。Sub2API で accounts.status を付与してください。",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API がスケジュール変更を確認しませんでした。再試行する前に現在のスケジュール状態を確認してください。"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

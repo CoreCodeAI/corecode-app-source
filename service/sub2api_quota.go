@@ -51,6 +51,7 @@ type sub2APIQuotaAccount struct {
 	Platform           string              `json:"platform"`
 	Type               string              `json:"type"`
 	Available          bool                `json:"available"`
+	Schedulable        *bool               `json:"schedulable,omitempty"`
 	Blocked            string              `json:"blocked,omitempty"`
 	BlockedTill        *time.Time          `json:"blocked_until,omitempty"`
 	Concurrency        int                 `json:"concurrency"`
@@ -264,9 +265,10 @@ func (c sub2APIQuotaClient) collect(ctx context.Context, now time.Time, previous
 				if groups == nil {
 					groups = []int64{}
 				}
+				schedulable := account.Schedulable
 				snapshot.Accounts = append(snapshot.Accounts, sub2APIQuotaAccount{
 					ID: account.ID, Name: account.Name, Platform: account.Platform, Type: account.Type,
-					Available: reason == "", Blocked: reason, BlockedTill: until,
+					Available: reason == "", Schedulable: &schedulable, Blocked: reason, BlockedTill: until,
 					Concurrency: account.Concurrency, CurrentConcurrency: account.CurrentConcurrency,
 					Priority: account.Priority, GroupIDs: groups,
 				})

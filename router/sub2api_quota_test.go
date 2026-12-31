@@ -37,6 +37,7 @@ func TestSub2APIQuotaRequiresRootOpsRead(t *testing.T) {
 		limits   = "GET /api/site-insights/sub2api-limits"
 		platform = "PUT /api/site-insights/sub2api-limits/platforms/anthropic"
 		account  = "PUT /api/site-insights/sub2api-limits/accounts/7"
+		schedule = "PUT /api/site-insights/sub2api-accounts/25/schedulable"
 		empty    = `{"success":true,"message":"","data":{"configured":false,"failed":false,"snapshot":null}}`
 		missing  = `{"success":false,"message":"Sub2API is not configured.","message_key":"Sub2API is not configured."}`
 		invalid  = `{"success":false,"message":"Invalid parameters","message_key":"Invalid parameters"}`
@@ -55,10 +56,13 @@ func TestSub2APIQuotaRequiresRootOpsRead(t *testing.T) {
 		{"root-ops", "ops:read", common.RoleRootUser, http.StatusOK, quota, "", empty},
 		{"admin-limits", "ops:read", common.RoleAdminUser, http.StatusForbidden, limits, "", ""},
 		{"root-limits", "ops:read", common.RoleRootUser, http.StatusOK, limits, "", missing},
+		{"root-schedule-read-only", "ops:read", common.RoleRootUser, http.StatusForbidden, schedule, `{"schedulable":false}`, ""},
 		{"root-reads-only", "ops:read", common.RoleRootUser, http.StatusForbidden, platform, valid, ""},
 		{"admin-writes", "ops:write", common.RoleAdminUser, http.StatusForbidden, account, valid, ""},
 		{"root-platform", "ops:write", common.RoleRootUser, http.StatusOK, platform, valid, missing},
 		{"root-account", "ops:write", common.RoleRootUser, http.StatusOK, account, valid, missing},
+		{"root-schedule", "ops:write", common.RoleRootUser, http.StatusOK, schedule, `{"schedulable":false}`, missing},
+		{"root-schedule-no-switch", "ops:write", common.RoleRootUser, http.StatusOK, schedule, `{}`, invalid},
 		{"root-reversed", "ops:write", common.RoleRootUser, http.StatusOK, account, `{"limits":{"5h":{"min":70,"max":60}}}`, invalid},
 		{"root-no-slots", "ops:write", common.RoleRootUser, http.StatusOK, account, `{"limits":{},"concurrency":0}`, invalid},
 		{"root-no-limits", "ops:write", common.RoleRootUser, http.StatusOK, platform, `{}`, invalid},

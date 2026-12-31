@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "Kênh liên tục lỗi với mô hình này",
     "Streaming first byte timeout (seconds)": "Thời gian chờ byte đầu tiên khi streaming (giây)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Nếu hết thời gian này upstream chưa gửi gì và còn kênh khác khả dụng, yêu cầu sẽ chuyển sang kênh đó. Lần thử bị bỏ vẫn có thể bị upstream tính phí. Đặt 0 để tắt giới hạn này.",
-    "Concurrency (current / limit)": "Đồng thời (hiện tại / giới hạn)"
+    "Concurrency (current / limit)": "Đồng thời (hiện tại / giới hạn)",
+    "Scheduling": "Lập lịch",
+    "Toggle scheduling for {{name}}": "Bật/tắt lập lịch cho {{name}}",
+    "Scheduling updated for {{name}}": "Đã cập nhật lập lịch cho {{name}}",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Sub2API có thể lập lịch tài khoản hay không. Các giới hạn khác vẫn có thể khiến tài khoản ngừng nhận lưu lượng.",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "Khóa Sub2API không thể thay đổi lập lịch. Hãy cấp accounts.status trong Sub2API.",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API không xác nhận thay đổi lập lịch. Hãy kiểm tra lại trạng thái lập lịch trước khi thử lại."
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"

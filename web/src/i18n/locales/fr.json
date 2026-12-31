@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "Le canal échoue de façon répétée sur ce modèle",
     "Streaming first byte timeout (seconds)": "Délai du premier octet en streaming (secondes)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Si l'amont n'a encore rien envoyé et qu'un autre canal est disponible, la requête passe à ce canal. La tentative abandonnée peut quand même être facturée par l'amont. 0 désactive cette limite.",
-    "Concurrency (current / limit)": "Concurrence (en cours / limite)"
+    "Concurrency (current / limit)": "Concurrence (en cours / limite)",
+    "Scheduling": "Planification",
+    "Toggle scheduling for {{name}}": "Activer ou désactiver la planification pour {{name}}",
+    "Scheduling updated for {{name}}": "Planification mise à jour pour {{name}}",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Indique si Sub2API peut planifier le compte. D’autres limites peuvent encore l’arrêter.",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "La clé Sub2API ne peut pas modifier la planification. Accordez-lui accounts.status dans Sub2API.",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API n’a pas confirmé la modification de la planification. Vérifiez l’état de planification avant de réessayer."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

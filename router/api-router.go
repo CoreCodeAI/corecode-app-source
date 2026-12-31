@@ -559,6 +559,7 @@ func SetApiRouter(router *gin.Engine) {
 			siteInsightsRoute.GET("/sub2api-limits", controller.GetSub2APILimits)
 			siteInsightsRoute.PUT("/sub2api-limits/platforms/:platform", controller.SetSub2APIPlatformLimits)
 			siteInsightsRoute.PUT("/sub2api-limits/accounts/:account_id", controller.SetSub2APIAccountLimits)
+			siteInsightsRoute.PUT("/sub2api-accounts/:account_id/schedulable", controller.SetSub2APIAccountSchedulable)
 			siteInsightsRoute.PUT("/pool/subscription-renewals/:organization_uuid", controller.SetEngineSubscriptionRenewal)
 			siteInsightsRoute.POST("/pool/groups/:group_id/credentials/:credential_id/reset-credits", controller.ConsumeEngineResetCredit)
 			siteInsightsRoute.PUT("/pool/groups/:group_id/credentials/:credential_id/weight", controller.SetEngineCredentialWeight)

@@ -10518,7 +10518,13 @@
     "The channel keeps failing this model": "Канал постоянно даёт сбой на этой модели",
     "Streaming first byte timeout (seconds)": "Тайм-аут первого байта при стриминге (секунды)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Если за это время вышестоящий сервис ничего не прислал и доступен другой канал, запрос переходит на него. Прерванная попытка всё равно может быть оплачена у вышестоящего сервиса. 0 отключает этот лимит.",
-    "Concurrency (current / limit)": "Параллельность (сейчас / лимит)"
+    "Concurrency (current / limit)": "Параллельность (сейчас / лимит)",
+    "Scheduling": "Планирование",
+    "Toggle scheduling for {{name}}": "Переключить планирование для {{name}}",
+    "Scheduling updated for {{name}}": "Планирование для {{name}} обновлено",
+    "Whether Sub2API can schedule the account. Other limits can still stop it.": "Разрешено ли Sub2API планировать аккаунт. Другие ограничения всё ещё могут его остановить.",
+    "The Sub2API key cannot change scheduling. Grant it accounts.status in Sub2API.": "Ключ Sub2API не может менять планирование. Выдайте ему accounts.status в Sub2API.",
+    "Sub2API did not confirm the scheduling change. Check the scheduling state again before retrying.": "Sub2API не подтвердил изменение планирования. Проверьте состояние планирования, прежде чем повторять."
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

@@ -34,6 +34,7 @@ import { PoolTab } from '../components/sub2api-quota-tab'
 import { getSub2APILimits } from '../sub2api-limits'
 import {
   getSub2APIQuota,
+  setSub2APIAccountSchedulable,
   type Sub2APIQuotaAccount,
   type Sub2APIQuotaView,
 } from '../sub2api-quota'
@@ -45,7 +46,11 @@ vi.mock('../api', async (importOriginal) => {
 
 vi.mock('../sub2api-quota', async (importOriginal) => {
   const original = await importOriginal<typeof import('../sub2api-quota')>()
-  return { ...original, getSub2APIQuota: vi.fn() }
+  return {
+    ...original,
+    getSub2APIQuota: vi.fn(),
+    setSub2APIAccountSchedulable: vi.fn(),
+  }
 })
 
 vi.mock('../sub2api-limits', async (importOriginal) => {
@@ -54,6 +59,7 @@ vi.mock('../sub2api-limits', async (importOriginal) => {
 })
 
 const quotaMock = vi.mocked(getSub2APIQuota)
+const schedulableMock = vi.mocked(setSub2APIAccountSchedulable)
 const outlookMock = vi.mocked(getPoolOutlook)
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString()
@@ -66,6 +72,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   quotaMock.mockReset()
+  schedulableMock.mockReset()
   outlookMock.mockReset()
   vi.mocked(getSub2APILimits).mockResolvedValue({ platforms: [], accounts: [] })
   outlookMock.mockResolvedValue(outlook({ configured: false }))
@@ -111,6 +118,95 @@ async function tableReady() {
 }
 
 describe('PoolTab quota table', () => {
+  it('places a scheduling switch immediately after Status', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          accounts: [account({ id: 25, name: 'alpha', schedulable: true })],
+        },
+      })
+    )
+    schedulableMock.mockResolvedValue({
+      id: 25,
+      schedulable: false,
+      available: false,
+      blocked: 'unschedulable',
+    })
+    renderPool()
+
+    const table = await tableReady()
+    const headers = table
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent)
+    expect(headers.indexOf('Scheduling')).toBe(headers.indexOf('Status') + 1)
+    const toggle = table.getByRole('switch', {
+      name: 'Toggle scheduling for alpha',
+    })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(schedulableMock).toHaveBeenCalledWith(25, false))
+    await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'))
+    expect(table.getByText('Not schedulable')).toBeInTheDocument()
+  })
+
+  it('turns scheduling on and keeps the old state when Sub2API refuses', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          accounts: [
+            account({
+              id: 25,
+              name: 'alpha',
+              schedulable: false,
+              available: false,
+              blocked: 'unschedulable',
+            }),
+          ],
+        },
+      })
+    )
+    schedulableMock
+      .mockResolvedValueOnce({
+        id: 25,
+        schedulable: true,
+        available: true,
+      })
+      .mockRejectedValueOnce(new Error('denied'))
+    renderPool()
+
+    const table = await tableReady()
+    const toggle = table.getByRole('switch', {
+      name: 'Toggle scheduling for alpha',
+    })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(schedulableMock).toHaveBeenCalledWith(25, true))
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(table.getByText('Active')).toBeInTheDocument()
+
+    fireEvent.click(toggle)
+    await waitFor(() =>
+      expect(schedulableMock).toHaveBeenLastCalledWith(25, false)
+    )
+    await waitFor(() => expect(toggle).not.toBeDisabled())
+    expect(toggle).toBeChecked()
+    expect(table.getByText('Active')).toBeInTheDocument()
+  })
+
+  it('leaves scheduling unknown on snapshots that predate the switch', async () => {
+    quotaMock.mockResolvedValue(view())
+    renderPool()
+
+    const table = await tableReady()
+    expect(
+      table.getByRole('columnheader', { name: 'Scheduling' })
+    ).toBeInTheDocument()
+    expect(table.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
   it('shows current sessions over the snapshot concurrency limit without live limits', async () => {
     quotaMock.mockResolvedValue({
       configured: true,

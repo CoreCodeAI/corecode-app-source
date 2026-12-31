@@ -27,6 +27,8 @@ export const SUB2API_QUOTA_REFRESH_MS = 30_000
 export const SUB2API_SNAPSHOT_STALE_MS = 10 * 60_000
 /** An account reading not sampled for this long, or with no timestamp, is old. */
 export const SUB2API_OBSERVATION_STALE_MS = 15 * 60_000
+/** The open pool's shared quota snapshot. */
+export const SUB2API_QUOTA_KEY = ['site-insights', 'sub2api-quota']
 
 export type Sub2APIQuotaPlatform = 'anthropic' | 'openai'
 
@@ -71,6 +73,8 @@ export type Sub2APIQuotaAccount = {
   platform: Sub2APIQuotaPlatform
   type?: string
   available: boolean
+  /** Sub2API's raw scheduling switch; older snapshots leave it unknown. */
+  schedulable?: boolean
   blocked?: Sub2APIBlock
   blocked_until?: string
   concurrency?: number
@@ -129,6 +133,14 @@ export type Sub2APIQuotaView = {
   configured: boolean
   failed: boolean
   snapshot: Sub2APISnapshot | null
+}
+
+export type Sub2APIAccountSchedule = {
+  id: number
+  schedulable: boolean
+  available: boolean
+  blocked?: Sub2APIBlock
+  blocked_until?: string
 }
 
 export type Sub2APIQuotaCounts = {
@@ -190,6 +202,20 @@ export async function getSub2APIQuota(): Promise<Sub2APIQuotaView> {
   )
   if (!res.data.success || res.data.data === undefined) {
     throw createServerError(res.data, 'Failed to load site insights')
+  }
+  return res.data.data
+}
+
+export async function setSub2APIAccountSchedulable(
+  accountID: number,
+  schedulable: boolean
+): Promise<Sub2APIAccountSchedule> {
+  const res = await api.put<ApiResponse<Sub2APIAccountSchedule>>(
+    `/api/site-insights/sub2api-accounts/${accountID}/schedulable`,
+    { schedulable }
+  )
+  if (!res.data.success || res.data.data === undefined) {
+    throw createServerError(res.data, 'Failed to save')
   }
   return res.data.data
 }
