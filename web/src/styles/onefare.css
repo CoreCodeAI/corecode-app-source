@@ -1,0 +1,222 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/*
+ * CoreCode fork: Onefare's colours and type, those of the signs on onefare.dev:
+ * black on white, square corners, Helvetica. main.tsx loads this file only when
+ * the server writes data-site-theme="onefare" on <html>.
+ */
+html[data-site-theme='onefare'] {
+  --font-ui-sans:
+    'Helvetica Neue', Helvetica, Arial, 'Noto Sans SC', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --font-body: var(--font-ui-sans);
+  --radius: 0rem;
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --accent: #edeeef;
+  --accent-foreground: #000000;
+  --secondary: #edeeef;
+  --secondary-foreground: #000000;
+  --muted: #edeeef;
+  --muted-foreground: #5b5f63;
+  --border: #d3d6d9;
+  --input: #c9cccf;
+  --ring: #0a62d0;
+  --sidebar: #f6f6f7;
+  --sidebar-foreground: #000000;
+  --sidebar-accent: #e4e5e7;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: #d3d6d9;
+  --sidebar-primary: #000000;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #0a62d0;
+}
+
+html[data-site-theme='onefare'].dark {
+  --background: #0b0b0c;
+  --foreground: #ffffff;
+  --card: #141416;
+  --card-foreground: #ffffff;
+  --popover: #18181b;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --accent: #222226;
+  --accent-foreground: #ffffff;
+  --secondary: #2a2a2e;
+  --secondary-foreground: #ffffff;
+  --muted: #1c1c1f;
+  --muted-foreground: #a4a6aa;
+  --border: #2e2e33;
+  --input: #46464c;
+  --ring: #fccc0a;
+  --sidebar: #111113;
+  --sidebar-foreground: #ffffff;
+  --sidebar-accent: #2a2a2e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2e2e33;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-ring: #fccc0a;
+}
+
+html[data-site-theme='onefare'] :is(h1, h2, h3),
+html[data-site-theme='onefare'] [data-slot='card-title'],
+html[data-site-theme='onefare'] [data-slot='dialog-title'],
+html[data-site-theme='onefare'] [data-slot='sheet-title'] {
+  font-family: var(--font-ui-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* CoreCode sets its name in a serif. */
+html[data-site-theme='onefare'] .font-serif {
+  font-family: var(--font-ui-sans);
+}
+
+/*
+ * The black sign of onefare.dev's pages: components/onefare/onefare-header.tsx
+ * on public pages, and the app header in the console. Their controls take the
+ * sign's colours; menus they open are portaled out and keep the page's.
+ */
+html[data-site-theme='onefare']
+  :is([data-slot='onefare-header'], [data-slot='app-header']) {
+  --background: #000000;
+  --foreground: #ffffff;
+  --muted-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --accent: #333336;
+  --accent-foreground: #ffffff;
+  --border: #5c5c60;
+  --input: #5c5c60;
+  --ring: #fccc0a;
+  background: #000000;
+  color: #ffffff;
+}
+
+/* The logo file is a black disc; the sign carries a white one. */
+html[data-site-theme='onefare'] [data-slot='app-header'] a > div > img {
+  filter: invert(1);
+}
+
+html[data-site-theme='onefare'] [data-slot='app-header'] nav a {
+  font-weight: 700;
+}
+
+html[data-site-theme='onefare'] [data-slot='app-header'] nav a:hover {
+  color: #ffffff;
+  text-decoration: underline 3px;
+  text-underline-offset: 7px;
+}
+
+[data-slot='onefare-header-row'] {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 64px;
+  width: min(1344px, 100% - 64px);
+  margin-inline: auto;
+}
+
+[data-slot='onefare-brand'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  min-height: 44px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+[data-slot='onefare-brand'] svg {
+  width: 30px;
+  height: 30px;
+}
+
+[data-slot='onefare-nav'] {
+  display: flex;
+  gap: 28px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-slot='onefare-nav'] a:hover {
+  text-decoration: underline 3px;
+  text-underline-offset: 7px;
+}
+
+[data-slot='onefare-menu-button'] {
+  display: none;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+[data-slot='onefare-header']
+  :is(a, [data-slot='onefare-menu-button']):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+[data-slot='onefare-menu'] {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  [data-slot='onefare-header-row'] {
+    gap: 12px;
+    width: calc(100% - 36px);
+  }
+
+  [data-slot='onefare-nav'] {
+    display: none;
+  }
+
+  [data-slot='onefare-menu-button'] {
+    display: block;
+  }
+
+  [data-slot='onefare-menu']:not([hidden]) {
+    position: absolute;
+    z-index: 10;
+    inset-inline: 0;
+    display: grid;
+    padding: 6px 18px 26px;
+    background: #000000;
+    border-bottom: 3px solid #ffffff;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+
+  [data-slot='onefare-menu'] a {
+    padding: 11px 0;
+  }
+}

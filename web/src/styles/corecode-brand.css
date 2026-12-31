@@ -1,0 +1,232 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/*
+ * CoreCode fork: the console's only theme. Users switch light and dark;
+ * there are no presets, fonts, radius or density options.
+ *
+ * Claude look, from two sources:
+ *   - upstream's former Anthropic preset: cream canvas #faf9f5, warm ink
+ *     #141413, warm gray text #5e5d59, olive/sky/fig accents for charts,
+ *     editorial serif headings;
+ *   - the Claude Design System notes in Caho1/open-claude-ui
+ *     (code-examples/cds-theme.css): 10–12% warm hairlines instead of hard
+ *     borders, one clay accent, two-layer shadows.
+ * Light cards are warm parchment #f8f7f2, a shade under the canvas, not
+ * white: pure white read as cold blocks on the cream. Menus and dialogs
+ * float, so popovers stay white.
+ * Dark follows Claude's warm charcoal (#1f1e1d sidebar, #262624 canvas,
+ * #30302e cards), never pure black.
+ *
+ * Body text stays sans: Chinese serif at table sizes reads poorly. Serif is
+ * for titles only.
+ *
+ * Contrast (WCAG 2.1, measured): light primary #b5532f is 4.95:1 under white
+ * and 4.7:1 as text on the canvas, 4.6:1 on cards (Claude's #c96442 is 3.9:1
+ * under white, so it is kept for the ring and sidebar marks, which need
+ * 3:1). Dark primary #e08264 carries #141413 ink (6.6:1) and is 4.75:1 as
+ * text on cards. Muted text, status colors and destructive are at least
+ * 4.5:1 on canvas and cards in both modes.
+ */
+:root {
+  --radius: 0.625rem;
+  --font-ui-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    sans-serif;
+
+  --background: #faf9f5;
+  --foreground: #141413;
+  --card: #f8f7f2;
+  --card-foreground: #141413;
+  --popover: #ffffff;
+  --popover-foreground: #141413;
+
+  --primary: #b5532f;
+  --primary-foreground: #ffffff;
+  --secondary: #f0eee6;
+  --secondary-foreground: #141413;
+  --muted: #f0eee6;
+  --muted-foreground: #5e5d59;
+  --accent: rgb(31 30 29 / 0.06);
+  --accent-foreground: #141413;
+
+  --destructive: #c0392b;
+  --destructive-foreground: #ffffff;
+  --success: #4d7a3a;
+  --success-foreground: #ffffff;
+  --warning: #8a5a12;
+  --warning-foreground: #ffffff;
+  --info: #2a6bb8;
+  --info-foreground: #ffffff;
+  --neutral: #5e5d59;
+  --neutral-foreground: #ffffff;
+
+  --border: rgb(31 30 29 / 0.12);
+  --input: rgb(31 30 29 / 0.22);
+  --ring: #c96442;
+
+  --chart-1: #d97757;
+  --chart-2: #788c5d;
+  --chart-3: #6a9bcc;
+  --chart-4: #c46686;
+  --chart-5: #a3b9b2;
+  /* Site insights series; checked with the dataviz palette validator. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --overview-accent-1: #d97757;
+  --overview-accent-2: #788c5d;
+  --overview-accent-3: #6a9bcc;
+
+  --sidebar: #f5f4ed;
+  --sidebar-foreground: #141413;
+  --sidebar-primary: #c96442;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(31 30 29 / 0.07);
+  --sidebar-accent-foreground: #141413;
+  --sidebar-border: rgb(31 30 29 / 0.1);
+  --sidebar-ring: #c96442;
+
+  --skeleton-base: #efede4;
+  --skeleton-highlight: #f7f6f1;
+}
+
+.dark {
+  --background: #262624;
+  --foreground: #faf9f5;
+  --card: #30302e;
+  --card-foreground: #faf9f5;
+  --popover: #30302e;
+  --popover-foreground: #faf9f5;
+
+  --primary: #e08264;
+  --primary-foreground: #141413;
+  --secondary: #3a3937;
+  --secondary-foreground: #faf9f5;
+  --muted: #2d2c2a;
+  --muted-foreground: #a6a39b;
+  --accent: rgb(250 249 245 / 0.07);
+  --accent-foreground: #faf9f5;
+
+  --destructive: #f28b7c;
+  --destructive-foreground: #141413;
+  --success: #8fb07a;
+  --success-foreground: #141413;
+  --warning: #e0a44a;
+  --warning-foreground: #141413;
+  --info: #7fb0e0;
+  --info-foreground: #141413;
+  --neutral: #a6a39b;
+  --neutral-foreground: #141413;
+
+  --border: rgb(250 249 245 / 0.1);
+  --input: rgb(250 249 245 / 0.18);
+  --ring: #d97757;
+
+  --chart-1: #e08264;
+  --chart-2: #9bb07d;
+  --chart-3: #8cb4dc;
+  --chart-4: #d88aa4;
+  --chart-5: #a9c4bc;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --overview-accent-1: #e08264;
+  --overview-accent-2: #9bb07d;
+  --overview-accent-3: #8cb4dc;
+
+  --sidebar: #1f1e1d;
+  --sidebar-foreground: #faf9f5;
+  --sidebar-primary: #d97757;
+  --sidebar-primary-foreground: #141413;
+  --sidebar-accent: rgb(250 249 245 / 0.07);
+  --sidebar-accent-foreground: #faf9f5;
+  --sidebar-border: rgb(250 249 245 / 0.08);
+  --sidebar-ring: #d97757;
+
+  --skeleton-base: #30302e;
+  --skeleton-highlight: #3a3937;
+}
+
+/* Two-layer shadows: near occlusion plus far diffusion, never one flat blur. */
+@theme {
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05), 0 2px 8px 0 rgb(0 0 0 / 0.08);
+  --shadow-md: 0 2px 4px 0 rgb(0 0 0 / 0.05), 0 6px 16px 0 rgb(0 0 0 / 0.08);
+  --shadow-lg:
+    0 4px 8px 0 rgb(0 0 0 / 0.06), 0 12px 28px -2px rgb(0 0 0 / 0.08);
+  --shadow-xl: 0 8px 24px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08);
+}
+
+/* Editorial titles: serif, medium weight, slight negative tracking (from the
+ * former Anthropic preset). Body, tables, inputs and numbers stay sans. */
+:is(h1, h2, h3),
+[data-slot='card-title'],
+[data-slot='dialog-title'],
+[data-slot='alert-dialog-title'],
+[data-slot='sheet-title'],
+[data-slot='drawer-title'] {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+h1 {
+  letter-spacing: -0.02em;
+}
+
+/* Motion: Claude's swift ease-out (fast start, long settle) and a short base
+ * duration, so hovers and toggles feel immediate instead of floaty. Applies to
+ * every `transition-*` utility that does not set its own timing. */
+@theme {
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-swift: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-snap: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Light text on a dark canvas blooms under subpixel antialiasing; grayscale
+ * antialiasing keeps strokes as thin as they are in light mode. */
+.dark body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* The signature mark (components/signature-mark.tsx): the logo's C drawn in
+ * real thinking-signature characters, coloured by the theme through a mask.
+ * The component sets --signature-field: a url() written here would be
+ * resolved at build time, and the drawing is served by the host, not built. */
+.signature-mark {
+  aspect-ratio: 547 / 554;
+  background: var(--primary);
+  mask: var(--signature-field) center / contain no-repeat;
+}
+
+::selection {
+  background-color: color-mix(in oklab, var(--primary) 24%, transparent);
+}
+
+/* Crossing between the console and the static site (home, docs, status) is a
+ * document load; both sides opt in, so it cross-fades instead of flashing.
+ * corecode-infra's site/docs/docs.css carries the same rule. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}

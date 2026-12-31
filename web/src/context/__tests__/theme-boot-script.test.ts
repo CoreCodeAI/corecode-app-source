@@ -1,0 +1,131 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { THEME_STORAGE_KEYS } from '@/lib/theme-storage'
+
+// The inline script in index.html must apply the theme class before React
+// mounts; Dark Reader checks `html.dark` only once while the page loads.
+const html = readFileSync(
+  resolve(import.meta.dirname, '../../../index.html'),
+  'utf8'
+)
+const bootScript = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? ''
+
+function runBootScript() {
+  new Function(bootScript)()
+}
+
+function mockSystemDarkMode(dark: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: dark && query === '(prefers-color-scheme: dark)',
+        media: query,
+      }) as MediaQueryList
+  )
+}
+
+const color = document.createElement('meta')
+color.name = 'theme-color'
+
+beforeEach(() => {
+  color.content = '#faf9f5'
+  document.head.appendChild(color)
+  localStorage.clear()
+})
+
+afterEach(() => {
+  color.remove()
+  vi.restoreAllMocks()
+  localStorage.clear()
+  document.documentElement.classList.remove('light', 'dark')
+  document.documentElement.removeAttribute('data-site-theme')
+})
+
+describe('index.html theme boot script', () => {
+  it('applies the saved dark preference to html before React mounts', () => {
+    mockSystemDarkMode(false)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'dark')
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('dark')
+    expect(color.content).toBe('#262624')
+    expect(document.documentElement).not.toHaveClass('light')
+  })
+
+  it('applies the saved light preference even when the system is dark', () => {
+    mockSystemDarkMode(true)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'light')
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('light')
+    expect(color.content).toBe('#faf9f5')
+    expect(document.documentElement).not.toHaveClass('dark')
+  })
+
+  it('follows the system dark mode when no preference is saved', () => {
+    mockSystemDarkMode(true)
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('dark')
+    expect(color.content).toBe('#262624')
+  })
+
+  it('follows the system light mode when the saved value is invalid', () => {
+    mockSystemDarkMode(false)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'sepia')
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('light')
+    expect(color.content).toBe('#faf9f5')
+  })
+
+  it('keeps the saved preference and the server theme-color on Onefare', () => {
+    mockSystemDarkMode(true)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'light')
+    document.documentElement.setAttribute('data-site-theme', 'onefare')
+    color.content = '#000000'
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('light')
+    expect(color.content).toBe('#000000')
+  })
+
+  it('is dark under Iskra whatever was saved, and leaves its theme-color', () => {
+    mockSystemDarkMode(false)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'light')
+    document.documentElement.setAttribute('data-site-theme', 'iskra')
+    color.content = '#0b0b12'
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('dark')
+    expect(document.documentElement).not.toHaveClass('light')
+    expect(color.content).toBe('#0b0b12')
+  })
+})

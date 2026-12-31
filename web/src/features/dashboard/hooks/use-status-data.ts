@@ -1,0 +1,87 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useStatus } from '@/hooks/use-status'
+import { localizeItem } from '@/lib/localized-text'
+
+import type { AnnouncementItem, ApiInfoItem, FAQItem } from '../types'
+
+/**
+ * Get specific list from status data, each item shown in the console
+ * language when it carries an `i18n` translation
+ */
+export function useStatusData<T extends object>(
+  enabledKey: string,
+  dataKey: string
+): { items: T[]; loading: boolean } {
+  const { i18n } = useTranslation()
+  const { status, loading } = useStatus()
+  const enabled = status ? status[enabledKey] !== false : false
+  const rawItems = enabled ? status?.[dataKey] : undefined
+  const items = useMemo(
+    () =>
+      ((rawItems || []) as T[]).map((item) =>
+        localizeItem(item, i18n.language)
+      ),
+    [rawItems, i18n.language]
+  )
+
+  return { items, loading }
+}
+
+/**
+ * Get API info list
+ */
+export function useApiInfo() {
+  return useStatusData<ApiInfoItem>('api_info_enabled', 'api_info')
+}
+
+/**
+ * Get announcements list
+ */
+export function useAnnouncements() {
+  return useStatusData<AnnouncementItem>(
+    'announcements_enabled',
+    'announcements'
+  )
+}
+
+/**
+ * Get FAQ list
+ */
+export function useFAQ() {
+  return useStatusData<FAQItem>('faq_enabled', 'faq')
+}
+
+/**
+ * Get dashboard content panel visibility
+ */
+export function useDashboardContentVisibility() {
+  const { status } = useStatus()
+  const hasStatus = Boolean(status)
+
+  return {
+    apiInfo: hasStatus && status?.api_info_enabled !== false,
+    announcements: hasStatus && status?.announcements_enabled !== false,
+    faq: hasStatus && status?.faq_enabled !== false,
+    uptimeKuma: hasStatus && status?.uptime_kuma_enabled !== false,
+  }
+}

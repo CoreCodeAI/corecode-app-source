@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
+
+    <!-- Primary Meta Tags -->
+    <title>CoreCode</title>
+    <meta name="title" content="CoreCode" />
+    <meta
+      name="description"
+      content="CoreCode 是 Claude Code 中转：每个请求都由 Anthropic 官方 Claude 账号作答，不换模型，不掺别家。"
+    />
+    <!-- Search engines and link previews read these static tags; the
+         runtime favicon from /api/status only reaches browsers that run JS.
+         rsbuild injects the /favicon.ico link from html.favicon. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta name="theme-color" content="#faf9f5" />
+    <style>
+      html.light {
+        background: #faf9f5;
+        color-scheme: light;
+      }
+      html.dark {
+        background: #262624;
+        color-scheme: dark;
+      }
+    </style>
+    <!-- Resolve the theme before first paint so the page never flashes light
+         and one-shot detectors (e.g. Dark Reader) see the real theme.
+         Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
+    <script>
+      ;(function () {
+        // A site theme the server writes on <html> (data-site-theme) brings its
+        // own theme-color; Iskra's is also dark-only.
+        var site = document.documentElement.getAttribute('data-site-theme')
+        var theme = 'system'
+        try {
+          theme = localStorage.getItem('newapi:theme:v1:mode') || 'system'
+        } catch (e) {}
+        if (site === 'iskra') theme = 'dark'
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+        }
+        document.documentElement.classList.add(theme)
+        var color = document.querySelector('meta[name="theme-color"]')
+        if (color && theme === 'dark' && !site) color.content = '#262624'
+      })()
+    </script>
+    <!-- Send the page load's first API requests while the bundle downloads,
+         instead of after it has run: the status, the setup check and, when
+         the app would send it anyway, the auth refresh (a session hint
+         cookie, or the sign-in page, which checks for a usable Refresh
+         Cookie). The refresh names the page's first data, which the server
+         returns with the new access token (controller/auth_boot_prefetch.go),
+         so it arrives one round trip sooner than a request sent with that
+         token. src/lib/boot-requests.ts hands each response to the code that
+         would otherwise make the request. Keep the conditions in sync with
+         bootstrapAuthentication and the sign-in route. -->
+    <script>
+      ;(function () {
+        function send(url, init) {
+          var options = { cache: 'no-store', credentials: 'same-origin' }
+          for (var key in init) options[key] = init[key]
+          return fetch(url, options).then(
+            function (response) {
+              return response.json().then(
+                function (data) {
+                  return { status: response.status, data: data }
+                },
+                function () {
+                  return { status: response.status }
+                }
+              )
+            },
+            function () {
+              return { status: 0 }
+            }
+          )
+        }
+        try {
+          var path = location.pathname
+          var boot = (window.__bootRequests = { status: send('/api/status') })
+          if (path.indexOf('/setup') !== 0) {
+            boot.setup = send('/api/setup?t=' + Date.now())
+          }
+          var hint = /(^|; *)new_api_has_session=/.test(document.cookie)
+          // The first data of the overview, the keys page, the wallet and the
+          // usage logs, the sidebar's balance, the console header's notice
+          // and feedback count, and the price list. Each URL must equal the
+          // one the page requests: prefetchCustomerOverview (with
+          // dailySpendRange), the balance card's subscriptions, the uptime
+          // panel, prefetchApiKeys, prefetchWalletPage, prefetchCommonLogsPage
+          // (with getDefaultTimeRange), getNotice, getFeedbackUnreadCount and
+          // getPricing (src/lib/boot-requests.test.ts checks them).
+          var page = path.replace(/[/]+$/, '')
+          var prices = /^[/]pricing([/]|$)/.test(page)
+          var urls = []
+          var add = function (url) {
+            if (urls.indexOf(url) < 0) urls.push(url)
+          }
+          if (hint && page !== '/sign-in') {
+            var now = new Date()
+            var today = new Date(now.getTime())
+            today.setHours(0, 0, 0, 0)
+            var spendStart = new Date(today.getTime())
+            spendStart.setDate(spendStart.getDate() - 13)
+            var dayEnd = new Date(now.getTime())
+            dayEnd.setHours(23, 59, 59, 999)
+            // The sidebar's balance reads the daily spend (useDailySpend) and
+            // the subscriptions (useBalanceStatus). A phone shows the sidebar
+            // only as a sheet, which mounts once it is opened.
+            var balance = [
+              '/api/data/self?start_timestamp=' +
+                Math.floor(spendStart.getTime() / 1000) +
+                '&end_timestamp=' +
+                Math.floor(dayEnd.getTime() / 1000) +
+                '&default_time=hour',
+              '/api/subscription/self',
+            ]
+            var stored = 0
+            try {
+              stored = parseInt(localStorage.getItem('page-size'), 10) || 0
+            } catch (e) {}
+            if (page === '/dashboard' || page === '/dashboard/overview') {
+              add(balance[0])
+              add('/api/log/self?p=1&page_size=100&type=2')
+              add('/api/token/?p=1&size=50')
+              add('/api/perf-metrics/summary?hours=24')
+              add(balance[1])
+              add('/api/uptime/status')
+            } else if (page === '/keys' && !location.search) {
+              add('/api/token/?p=1&size=' + (stored > 0 ? stored : 20))
+            } else if (page === '/wallet') {
+              // The wallet's own panels read both balance requests too.
+              add('/api/user/topup/info')
+              add('/api/subscription/plans')
+              add('/api/log/self?p=1&page_size=5&type=1')
+              add('/api/affiliate/self')
+              balance.forEach(add)
+            } else if (page === '/usage-logs/common' && !location.search) {
+              // Today until an hour from now. The page reuses this range
+              // (getDefaultTimeRange), so its requests carry these timestamps.
+              var range = (boot.timeRange = {
+                at: now.getTime(),
+                start: today.getTime(),
+                end: now.getTime() + 3600 * 1000,
+              })
+              var span =
+                '&start_timestamp=' +
+                Math.floor(range.start / 1000) +
+                '&end_timestamp=' +
+                Math.floor(range.end / 1000)
+              var phone = matchMedia('(max-width: 640px)').matches
+              var rows = stored > 0 ? stored : phone ? 20 : 100
+              add('/api/log/self?p=1&page_size=' + rows + span)
+              add('/api/log/self/stat?p=1&page_size=1' + span)
+            }
+            if (urls.length && !matchMedia('(max-width: 767px)').matches) {
+              balance.forEach(add)
+            }
+            // Outside the console, so without its sidebar. The prices depend
+            // on the user's group: they come with the refresh.
+            if (prices) add('/api/pricing')
+            add('/api/notice')
+            add('/api/feedback/self/unread')
+          }
+          if (hint || path === '/sign-in') {
+            var refresh = (boot.refresh = send(
+              '/api/user/auth/refresh',
+              urls.length
+                ? {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prefetch: urls }),
+                  }
+                : { method: 'POST' }
+            ))
+            boot.data = {}
+            // A server that did not return a URL's data (an older release, a
+            // slow handler) leaves it to a request with the new token.
+            urls.forEach(function (url) {
+              boot.data[url] = refresh.then(function (r) {
+                var body = r.status === 200 ? r.data : null
+                var served = body && body.prefetch && body.prefetch[url]
+                if (served) return served
+                var token = body && body.data && body.data.access_token
+                return token
+                  ? send(url, { headers: { Authorization: 'Bearer ' + token } })
+                  : { status: 0 }
+              })
+            })
+          } else if (prices) {
+            // A visitor's price list needs no token. A server that asks for a
+            // sign-in answers 401, which nothing uses.
+            boot.data = { '/api/pricing': send('/api/pricing') }
+          }
+        } catch (e) {}
+      })()
+    </script>
+    <!-- On corecode.live, / is the static home page in front of the console
+         (src/features/home). Its links load it as a document, so fetch it
+         when the pointer rests on one and the load is instant. Browsers
+         without speculation rules ignore this. -->
+    <script type="speculationrules">
+      {
+        "prefetch": [
+          { "where": { "href_matches": "/" }, "eagerness": "moderate" }
+        ]
+      }
+    </script>
+    <!--umami-->
+    <!--Google Analytics-->
+  </head>
+
+  <body>
+    <div id="root" translate="no" class="notranslate"></div>
+  </body>
+</html>

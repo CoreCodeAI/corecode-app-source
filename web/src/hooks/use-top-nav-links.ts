@@ -1,0 +1,136 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { canvasOrigin } from '@/features/canvas-studio/lib/canvas-link'
+import { useStatus } from '@/hooks/use-status'
+import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
+import { onefareNavLinks } from '@/lib/onefare-nav'
+import { ROLE } from '@/lib/roles'
+import { isOnefareSite } from '@/lib/site'
+import { useAuthStore } from '@/stores/auth-store'
+
+export type TopNavLink = {
+  title: string
+  href: string
+  disabled?: boolean
+  requiresAuth?: boolean
+  external?: boolean
+  sameTab?: boolean
+}
+
+/**
+ * Generate top navigation links based on HeaderNavModules configuration from backend /api/status
+ * Backend format example (stringified JSON):
+ * {
+ *   home: true,
+ *   console: true,
+ *   canvas: true,
+ *   pricing: { enabled: true, requireAuth: false },
+ *   rankings: { enabled: true, requireAuth: false },
+ *   docs: true,
+ *   about: true,
+ *   enterprise: true
+ * }
+ */
+export function useTopNavLinks(): TopNavLink[] {
+  const { t } = useTranslation()
+  const { status } = useStatus()
+  const { auth } = useAuthStore()
+
+  // Parse HeaderNavModules
+  const modules = useMemo(() => {
+    return parseHeaderNavModulesFromStatus(
+      status as Record<string, unknown> | null
+    )
+  }, [status])
+
+  // Documentation link (may be external)
+  const docsLink: string | undefined = status?.docs_link as string | undefined
+
+  const isAuthed = !!auth?.user
+  const isAdmin = (auth?.user?.role ?? ROLE.GUEST) >= ROLE.ADMIN
+
+  // CoreCode fork: Onefare's site and console share one menu.
+  if (isOnefareSite()) return onefareNavLinks(t)
+
+  const links: TopNavLink[] = []
+
+  // Home
+  if (modules?.home !== false) {
+    links.push({ title: t('Home'), href: '/' })
+  }
+
+  // Console -> /dashboard (new console path)
+  if (modules?.console !== false) {
+    links.push({ title: t('Console'), href: '/dashboard' })
+  }
+
+  // Creation Studio. It is its own site (canvas.corecode.live unless
+  // `canvas_studio_url` names another), so it opens outside the router like
+  // the other external links.
+  if (modules?.canvas !== false) {
+    links.push({
+      title: t('Creation Studio'),
+      href: `${canvasOrigin(status as Record<string, unknown> | null)}/`,
+      external: true,
+    })
+  }
+
+  // Pricing
+  const pricing = modules?.pricing
+  if (pricing && typeof pricing === 'object' && pricing.enabled) {
+    const requiresAuth = pricing.requireAuth && !isAuthed
+    links.push({ title: t('Model Pricing'), href: '/pricing', requiresAuth })
+  }
+
+  // Service status. /status/ is a static page beside the console, not a route
+  // in it, so it opens like the external docs link does.
+  if (modules?.status !== false) {
+    links.push({ title: t('Service Status'), href: '/status/', external: true })
+  }
+
+  // Rankings (administrators only; the backend enforces the same rule)
+  const rankings = modules?.rankings
+  if (rankings && typeof rankings === 'object' && rankings.enabled && isAdmin) {
+    links.push({ title: t('Rankings'), href: '/rankings' })
+  }
+
+  // Docs (supports external links)
+  if (modules?.docs !== false) {
+    if (docsLink) {
+      links.push({ title: t('Docs'), href: docsLink, external: true })
+    } else {
+      links.push({ title: t('Docs'), href: '/docs' })
+    }
+  }
+
+  // Enterprise pricing application
+  if (modules?.enterprise !== false) {
+    links.push({ title: t('Enterprise'), href: '/enterprise' })
+  }
+
+  // About
+  if (modules?.about !== false) {
+    links.push({ title: t('About'), href: '/about' })
+  }
+
+  return links
+}
