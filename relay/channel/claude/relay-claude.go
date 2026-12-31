@@ -31,7 +31,9 @@ func isClaudeRefusal(stopReason string) bool {
 	return strings.EqualFold(stopReason, "refusal")
 }
 
-func maybeMarkClaudeRefusal(c *gin.Context, info *relaycommon.RelayInfo, stopReason string, details *dto.ClaudeStopDetails) {
+// maybeMarkClaudeRefusal marks the request when stopReason is a refusal. output
+// may still be counting: the log reads it once the response has ended.
+func maybeMarkClaudeRefusal(c *gin.Context, info *relaycommon.RelayInfo, stopReason string, details *dto.ClaudeStopDetails, output *relayconvert.ClaudeOutputCounts) {
 	if c == nil {
 		return
 	}
@@ -39,6 +41,7 @@ func maybeMarkClaudeRefusal(c *gin.Context, info *relaycommon.RelayInfo, stopRea
 		info.PerformanceBusinessRejection = true
 		common.SetContextKey(c, constant.ContextKeyAdminRejectReason, "claude_stop_reason=refusal")
 		common.SetContextKey(c, constant.ContextKeyUpstreamRefusal, true)
+		common.SetContextKey(c, constant.ContextKeyUpstreamRefusalOutput, output)
 		if details != nil && details.Category != nil {
 			common.SetContextKey(c, constant.ContextKeyUpstreamRefusalCategory, *details.Category)
 		}
@@ -113,10 +116,10 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		info.ObserveResponseModel(claudeResponse.Message.Model)
 	}
 	if claudeResponse.StopReason != "" {
-		maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason, claudeResponse.StopDetails)
+		maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason, claudeResponse.StopDetails, &claudeInfo.Output)
 	}
 	if claudeResponse.Delta != nil && claudeResponse.Delta.StopReason != nil {
-		maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason, claudeResponse.Delta.StopDetails)
+		maybeMarkClaudeRefusal(c, info, *claudeResponse.Delta.StopReason, claudeResponse.Delta.StopDetails, &claudeInfo.Output)
 		info.StreamStatus.SetStopReason(*claudeResponse.Delta.StopReason)
 		info.StreamStatus.MarkAnswered()
 	}
@@ -429,7 +432,10 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	if fallbackErr := planRefusalFallback(c, info, &claudeResponse); fallbackErr != nil {
 		return fallbackErr
 	}
-	maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason, claudeResponse.StopDetails)
+	maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason, claudeResponse.StopDetails, &claudeInfo.Output)
+	if isClaudeRefusal(claudeResponse.StopReason) {
+		claudeInfo.Output.ObserveMessage(&claudeResponse)
+	}
 	if claudeInfo.Usage == nil {
 		claudeInfo.Usage = &dto.Usage{}
 	}

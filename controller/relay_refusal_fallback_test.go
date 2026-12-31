@@ -49,6 +49,7 @@ type refusalRelay struct {
 	calls    []string
 	refuse   map[string]string        // model -> refusal category
 	partway  bool                     // refusals come after the answer's text, not before any output
+	reply    *refusalReply            // what refusals carry, instead of what partway says
 	fail     map[string]int           // "channel:model" -> status
 	failBody map[string]string        // "channel:model" -> error message, "slow down" by default
 	delay    map[string]time.Duration // model or "channel:model" -> wait before the first byte
@@ -60,6 +61,13 @@ type refusalRelay struct {
 
 	lastEvent string // a stream breaks off after this event
 	ending    string // how: "closed", "lost" or "silent"
+}
+
+// refusalReply is the output a refusal carries and the final count it reports.
+type refusalReply struct {
+	content string   // the content of a response that is not streamed
+	events  []string // the content events of a stream
+	output  int
 }
 
 func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
@@ -160,6 +168,9 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 	if noOutput {
 		content, output = `[]`, 0
 	}
+	if refused && r.reply != nil {
+		content, output = r.reply.content, r.reply.output
+	}
 	if !body.Stream {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{"id":"msg","type":"message","role":"assistant","model":%q,"content":%s,%s,"usage":{"input_tokens":1000,"output_tokens":%d}}`, body.Model, content, stop, output)
@@ -185,7 +196,11 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 		}
 	}
 	event("message_start", fmt.Sprintf(`{"type":"message_start","message":{"id":"msg","type":"message","role":"assistant","model":%q,"content":[],"usage":{"input_tokens":1000,"output_tokens":1}}}`, body.Model))
-	if !noOutput {
+	if refused && r.reply != nil {
+		for _, data := range r.reply.events {
+			event("content", data)
+		}
+	} else if !noOutput {
 		event("content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`)
 		event("content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ANSWER"}}`)
 		event("content_block_stop", `{"type":"content_block_stop","index":0}`)

@@ -15,6 +15,7 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
@@ -693,5 +694,9 @@ func appendUpstreamRefusalForLog(ctx *gin.Context, other *model.LogOther) {
 	other.SetPublic("upstream_refusal", true)
 	if category := common.GetContextKeyString(ctx, constant.ContextKeyUpstreamRefusalCategory); category != "" {
 		other.SetPublic("upstream_refusal_category", category[:min(len(category), 64)])
+	}
+	// How much output came before the refusal. Counts only, for administrators.
+	if output, ok := common.GetContextKeyType[*relayconvert.ClaudeOutputCounts](ctx, constant.ContextKeyUpstreamRefusalOutput); ok {
+		other.SetAdmin("upstream_refusal_output", output)
 	}
 }

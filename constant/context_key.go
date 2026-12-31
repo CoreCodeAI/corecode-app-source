@@ -90,9 +90,11 @@ const (
 
 	// ContextKeyUpstreamRefusal marks a response the upstream refused under its
 	// usage policy. ContextKeyUpstreamRefusalCategory holds the policy category
-	// when the upstream named one.
+	// when the upstream named one, and ContextKeyUpstreamRefusalOutput what the
+	// response carried (*relayconvert.ClaudeOutputCounts).
 	ContextKeyUpstreamRefusal         ContextKey = "upstream_refusal"
 	ContextKeyUpstreamRefusalCategory ContextKey = "upstream_refusal_category"
+	ContextKeyUpstreamRefusalOutput   ContextKey = "upstream_refusal_output"
 
 	// ContextKeyRepeatedRefusal is set on a request the violation guard stopped
 	// because the upstream just refused it unchanged, when the client is to

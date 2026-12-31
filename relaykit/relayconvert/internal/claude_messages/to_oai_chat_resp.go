@@ -22,6 +22,8 @@ type ClaudeResponseInfo struct {
 	ToolUseCount int
 	Usage        *dto.Usage
 	Done         bool
+	// Output is logged when the upstream refuses the request.
+	Output ClaudeOutputCounts
 
 	// contentStarted is set by the first content block.
 	contentStarted bool
@@ -515,6 +517,7 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 	if claudeInfo.Usage == nil {
 		claudeInfo.Usage = &dto.Usage{}
 	}
+	claudeInfo.Output.ObserveEvent(claudeResponse)
 	if claudeResponse.Type == "message_start" {
 		if claudeResponse.Message != nil {
 			claudeInfo.ResponseId = claudeResponse.Message.Id

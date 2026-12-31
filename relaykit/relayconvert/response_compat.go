@@ -12,6 +12,7 @@ import (
 )
 
 type ClaudeResponseInfo = claudemessages.ClaudeResponseInfo
+type ClaudeOutputCounts = claudemessages.ClaudeOutputCounts
 type ClaudeToChatStreamState = claudemessages.ClaudeToChatStreamState
 
 type ChatToResponsesStreamEvent = oaichat.ChatToResponsesStreamEvent
