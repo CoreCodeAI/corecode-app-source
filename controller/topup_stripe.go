@@ -496,6 +496,12 @@ func sessionExpired(ctx context.Context, event stripe.Event) {
 	logger.LogInfo(ctx, common.LogText("Stripe top-up order expired trade_no=%s", referenceId))
 }
 
+// stripeCardPageLifetime is how long a Checkout page that takes cards stays
+// open: card testers try card after card on one page, and Stripe's default is
+// 24 hours. Stripe refuses an expiry under 30 minutes by its own clock, so the
+// extra minute covers the request's travel and clock differences.
+const stripeCardPageLifetime = 31 * time.Minute
+
 // stripeCheckoutParams builds a one-time Checkout Session: one line item,
 // named "productName ¥payMoney" so the CNY price, which the customer
 // thinks in, sits in the larger product name, and described with the HKD
@@ -503,7 +509,8 @@ func sessionExpired(ctx context.Context, event stripe.Event) {
 // charges hkdCents in HKD only: Adaptive Pricing is off, so Checkout offers no local currency
 // at Stripe's own, marked-up rate. methodTypes limits the Stripe payment
 // methods offered; empty offers every method the dashboard enables for HKD
-// and the amount. customerId is the customer's Stripe customer, or
+// and the amount. A page that takes cards expires after
+// stripeCardPageLifetime. customerId is the customer's Stripe customer, or
 // empty for a first checkout, which then creates one under email. An empty
 // successURL or cancelURL returns to the wallet.
 func stripeCheckoutParams(referenceId string, customerId string, email string, payMoney float64, hkdCents int64, productName string, methodTypes []string, successURL string, cancelURL string) *stripe.CheckoutSessionParams {
@@ -542,6 +549,7 @@ func stripeCheckoutParams(referenceId string, customerId string, email string, p
 	options := &stripe.CheckoutSessionPaymentMethodOptionsParams{}
 	if len(methodTypes) == 0 || slices.Contains(methodTypes, "card") {
 		options.Card = stripeCardChallenge()
+		params.ExpiresAt = stripe.Int64(time.Now().Add(stripeCardPageLifetime).Unix())
 	}
 	if slices.Contains(methodTypes, "wechat_pay") {
 		// Stripe requires the client when wechat_pay is listed; Checkout is

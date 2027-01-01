@@ -133,6 +133,15 @@ func TestStripeCheckoutOffersTheChosenMethod(t *testing.T) {
 		return recorder.Body.String()
 	}
 
+	// A page that takes cards closes about half an hour after it opens, a
+	// minute over Stripe's minimum; one that takes none keeps Stripe's 24
+	// hours. Top-ups get the same from stripeCheckoutParams.
+	closesSoon := func() {
+		expiresAt, err := strconv.ParseInt(form.Get("expires_at"), 10, 64)
+		require.NoError(t, err, "a card page sets expires_at")
+		assert.InDelta(t, time.Now().Unix()+31*60, expiresAt, 10)
+	}
+
 	// WeChat Pay: Checkout offers only WeChat Pay, as a web client, charges
 	// the plan's CNY price once in HKD, and the order records the wallet
 	// method and the CNY price.
@@ -142,6 +151,7 @@ func TestStripeCheckoutOffersTheChosenMethod(t *testing.T) {
 	assert.Empty(t, form.Get("payment_method_types[1]"))
 	assert.Equal(t, "web", form.Get("payment_method_options[wechat_pay][client]"))
 	assert.Empty(t, form.Get("payment_method_options[card][request_three_d_secure]"), "no card offered")
+	assert.Empty(t, form.Get("expires_at"), "no card offered")
 	assert.Equal(t, "3495", form.Get("line_items[0][price_data][unit_amount]"), "¥29.9 × 1.1748 × 0.995 = HK$34.95")
 	assert.Equal(t, "hkd", form.Get("line_items[0][price_data][currency]"))
 	assert.Equal(t, "false", form.Get("adaptive_pricing[enabled]"))
@@ -161,6 +171,7 @@ func TestStripeCheckoutOffersTheChosenMethod(t *testing.T) {
 	assert.Equal(t, []string{"card"}, form["payment_method_types[0]"])
 	assert.Empty(t, form.Get("payment_method_options[wechat_pay][client]"))
 	assert.Equal(t, "challenge", form.Get("payment_method_options[card][request_three_d_secure]"))
+	closesSoon()
 	require.NoError(t, db.Where("plan_id = ?", plan.Id).Order("id").Find(&orders).Error)
 	require.Len(t, orders, 2)
 	assert.Equal(t, model.PaymentMethodStripeCard, orders[1].PaymentMethod)
@@ -169,6 +180,7 @@ func TestStripeCheckoutOffersTheChosenMethod(t *testing.T) {
 	assert.Contains(t, post(SubscriptionRequestStripePay, `{"plan_id":7401}`), "cs_test_1")
 	assert.Empty(t, form.Get("payment_method_types[0]"))
 	assert.Equal(t, "challenge", form.Get("payment_method_options[card][request_three_d_secure]"))
+	closesSoon()
 
 	// A plan sold through a dashboard Price is a Stripe subscription; its
 	// cards are challenged too.
@@ -177,6 +189,12 @@ func TestStripeCheckoutOffersTheChosenMethod(t *testing.T) {
 	assert.Contains(t, post(SubscriptionRequestStripePay, `{"plan_id":7451,"payment_method":"stripe_card"}`), "cs_test_1")
 	assert.Equal(t, "subscription", form.Get("mode"))
 	assert.Equal(t, "challenge", form.Get("payment_method_options[card][request_three_d_secure]"))
+	closesSoon()
+
+	// Alipay alone takes no card either.
+	assert.Contains(t, post(SubscriptionRequestStripePay, `{"plan_id":7401,"payment_method":"stripe_alipay"}`), "cs_test_1")
+	assert.Equal(t, []string{"alipay"}, form["payment_method_types[0]"])
+	assert.Empty(t, form.Get("expires_at"), "no card offered")
 
 	// An unknown method opens no checkout.
 	post(RequestStripePay, `{"amount":100,"payment_method":"stripe_paypal"}`)

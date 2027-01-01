@@ -158,6 +158,7 @@ func genStripeSubscriptionLink(referenceId string, customerId string, email stri
 		},
 		Mode:                 stripe.String(string(stripe.CheckoutSessionModeSubscription)),
 		PaymentMethodOptions: &stripe.CheckoutSessionPaymentMethodOptionsParams{Card: stripeCardChallenge()},
+		ExpiresAt:            stripe.Int64(time.Now().Add(stripeCardPageLifetime).Unix()),
 	}
 
 	if "" == customerId {
