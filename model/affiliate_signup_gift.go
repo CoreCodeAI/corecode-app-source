@@ -13,11 +13,12 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// AffiliateSignupGift records what happened when an invitee signed up: a
-// channel's gift plan, the invite bonus or the code's own bonus was given, or
-// why it was withheld.
-// One row per invitee keeps a user from receiving either twice, and the rows
-// are what the per-address and per-inviter limits count.
+// AffiliateSignupGift records what an invitee's sign-up earned them: a
+// channel's gift plan or the code's own bonus was given, the invite bonus
+// waits for their payment or was given after it, or why any of them was
+// withheld.
+// One row per invitee keeps a user from receiving any of them twice, and the
+// rows are what the per-address and per-inviter limits count.
 type AffiliateSignupGift struct {
 	Id        int `json:"id"`
 	UserId    int `json:"user_id" gorm:"uniqueIndex"`
@@ -28,13 +29,19 @@ type AffiliateSignupGift struct {
 	Ip    string `json:"ip" gorm:"type:varchar(64);index"`
 	// Network is the address's IPv4 /24 or IPv6 /64, recorded for looking
 	// into farms; the per-address limit counts Ip.
-	Network   string `json:"network" gorm:"type:varchar(64);index"`
-	Status    string `json:"status" gorm:"type:varchar(16);not null"`
-	CreatedAt int64  `json:"created_at" gorm:"autoCreateTime;index"`
+	Network string `json:"network" gorm:"type:varchar(64);index"`
+	Status  string `json:"status" gorm:"type:varchar(16);not null"`
+	// CreatedAt is when the gift was given or withheld: the sign-up, or for
+	// an invite bonus that waited, its settlement. The limits and the
+	// statistics count gifts by it.
+	CreatedAt int64 `json:"created_at" gorm:"autoCreateTime;index"`
 }
 
 const (
-	AffiliateSignupGiftGiven        = "gifted"
+	AffiliateSignupGiftGiven = "gifted"
+	// AffiliateSignupGiftPending is an invite bonus waiting for the invitee
+	// to pay (PayInviteeBonus).
+	AffiliateSignupGiftPending      = "pending"
 	AffiliateSignupGiftIpUsed       = "ip_used"
 	AffiliateSignupGiftCapReached   = "cap_reached"
 	AffiliateSignupGiftEmailBlocked = "email_blocked"
@@ -49,10 +56,11 @@ const (
 
 // GiveAffiliateSignupGift gives a user who just signed up with an invite
 // code their inviter's sign-up gift: a promotion channel tier's gift plan,
-// free, or, for an inviter on the bonus reward, InviteBonus in the wallet. It
-// returns the plan and the subscription when a plan was given, and nils
-// otherwise: the bonus was given, the inviter has nothing to give, the user
-// was already handled, or a limit withheld the gift.
+// free. For an inviter on the bonus reward it records InviteBonus as pending,
+// and PayInviteeBonus gives it once the user has paid. It returns the plan and
+// the subscription when a plan was given, and nils otherwise: a bonus was
+// given or recorded, the inviter has nothing to give, the user was already
+// handled, or a limit withheld the gift.
 //
 // A code on CodeBonuses gives its own amount instead, whatever its owner's
 // terms and with the program off.
@@ -62,9 +70,10 @@ const (
 // of those accounts. A code's own bonus goes to email sign-ups too, because an
 // administrator listed the code and its amount. The other limits hold for
 // both. They are an address that already received
-// GiftIpLimit gifts of either kind in the last 30 days, an inviter whose
+// GiftIpLimit gifts of any kind in the last 30 days, an inviter whose
 // invitees already received GiftDailyCap gifts in the last 24 hours, and an
-// address domain on GiftBlockedEmailDomains. A withheld gift is recorded with
+// address domain on GiftBlockedEmailDomains. The first two count gifts given,
+// so a pending bonus meets them when it is paid. A withheld gift is recorded with
 // its reason and never given later. The inviter's affiliate row, or their user
 // row for a code's bonus, is locked first, so concurrent sign-ups through one
 // inviter count the cap one at a time.
@@ -126,31 +135,17 @@ func GiveAffiliateSignupGift(userId int, inviterId int, ip string, viaOAuth bool
 			return nil
 		}
 
-		status := AffiliateSignupGiftGiven
+		var status string
 		switch {
 		case !viaOAuth && !codeBonus:
 			status = AffiliateSignupGiftEmailSignup
 		case setting.GiftEmailDomainBlocked(invitee.Email):
 			status = AffiliateSignupGiftEmailBlocked
-		}
-		if status == AffiliateSignupGiftGiven && ip != "" && setting.GiftIpLimit > 0 {
-			var sameAddress int64
-			if err := tx.Model(&AffiliateSignupGift{}).Where("ip = ? AND status = ? AND created_at >= ?", ip, AffiliateSignupGiftGiven, common.GetTimestamp()-affiliateGiftAddressWindow).
-				Count(&sameAddress).Error; err != nil {
+		case plan == nil && !codeBonus:
+			status = AffiliateSignupGiftPending
+		default:
+			if status, err = signupGiftLimitWithTx(tx, inviterId, ip); err != nil {
 				return err
-			}
-			if sameAddress >= int64(setting.GiftIpLimit) {
-				status = AffiliateSignupGiftIpUsed
-			}
-		}
-		if status == AffiliateSignupGiftGiven && setting.GiftDailyCap > 0 {
-			var given int64
-			if err := tx.Model(&AffiliateSignupGift{}).Where("inviter_id = ? AND status = ? AND created_at >= ?", inviterId, AffiliateSignupGiftGiven, common.GetTimestamp()-affiliateSignupGiftWindow).
-				Count(&given).Error; err != nil {
-				return err
-			}
-			if given >= int64(setting.GiftDailyCap) {
-				status = AffiliateSignupGiftCapReached
 			}
 		}
 
@@ -171,7 +166,7 @@ func GiveAffiliateSignupGift(userId int, inviterId int, ip string, viaOAuth bool
 			return result.Error
 		}
 		if result.RowsAffected != 1 || status != AffiliateSignupGiftGiven {
-			if result.RowsAffected == 1 {
+			if result.RowsAffected == 1 && status != AffiliateSignupGiftPending {
 				common.SysLog(common.LogText("withheld the sign-up gift of user %d invited by %d: %s", userId, inviterId, status))
 			}
 			plan, bonus = nil, 0
@@ -200,6 +195,34 @@ func GiveAffiliateSignupGift(userId int, inviterId int, ip string, viaOAuth bool
 	RecordLog(userId, LogTypeSystem, common.NewMessage("Your inviter gave you the plan {{plan}}", map[string]any{"plan": plan.Title}))
 	RecordLog(inviterId, LogTypeSystem, common.NewMessage("You gave {{user}} the plan {{plan}}", map[string]any{"user": invitee.Username, "plan": plan.Title}))
 	return plan, subscription, nil
+}
+
+// signupGiftLimitWithTx is AffiliateSignupGiftGiven when one more gift may be
+// given now to a sign-up from ip through the inviter, or the limit that
+// withholds it. The caller holds the inviter's lock.
+func signupGiftLimitWithTx(tx *gorm.DB, inviterId int, ip string) (string, error) {
+	setting := operation_setting.GetAffiliateSetting()
+	if ip != "" && setting.GiftIpLimit > 0 {
+		var sameAddress int64
+		if err := tx.Model(&AffiliateSignupGift{}).Where("ip = ? AND status = ? AND created_at >= ?", ip, AffiliateSignupGiftGiven, common.GetTimestamp()-affiliateGiftAddressWindow).
+			Count(&sameAddress).Error; err != nil {
+			return "", err
+		}
+		if sameAddress >= int64(setting.GiftIpLimit) {
+			return AffiliateSignupGiftIpUsed, nil
+		}
+	}
+	if setting.GiftDailyCap > 0 {
+		var given int64
+		if err := tx.Model(&AffiliateSignupGift{}).Where("inviter_id = ? AND status = ? AND created_at >= ?", inviterId, AffiliateSignupGiftGiven, common.GetTimestamp()-affiliateSignupGiftWindow).
+			Count(&given).Error; err != nil {
+			return "", err
+		}
+		if given >= int64(setting.GiftDailyCap) {
+			return AffiliateSignupGiftCapReached, nil
+		}
+	}
+	return AffiliateSignupGiftGiven, nil
 }
 
 // lockCodeBonusWithTx is the quota CodeBonuses gives a sign-up with the

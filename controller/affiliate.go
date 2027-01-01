@@ -27,7 +27,7 @@ type affiliateSummary struct {
 	BalanceMoney    float64          `json:"balance_money"`
 	EarnedMoney     float64          `json:"earned_money"`
 	// InviteBonusQuota is what an inviter on the bonus reward and each
-	// invitee receive, and InviteBonusEarned what the user's invitees'
+	// invitee receive once the invitee has paid as much, and InviteBonusEarned what the user's invitees'
 	// payments have earned them, both in quota.
 	InviteBonusQuota  int   `json:"invite_bonus_quota"`
 	InviteBonusEarned int64 `json:"invite_bonus_earned"`
@@ -139,7 +139,8 @@ func GetSelfAffiliateInvitees(c *gin.Context) {
 }
 
 // giveAffiliateSignupGift gives a user who just signed up their invite code's
-// bonus or their inviter's gift; viaOAuth reports whether the sign-up came
+// bonus or their inviter's gift plan, or records the invite bonus their first
+// payments will earn them; viaOAuth reports whether the sign-up came
 // through an OAuth provider, and only those receive the inviter's gift. A failure is logged and never
 // fails the sign-up, which has already committed.
 func giveAffiliateSignupGift(c *gin.Context, userId int, inviterId int, viaOAuth bool) {

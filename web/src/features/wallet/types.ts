@@ -507,7 +507,7 @@ export interface AffiliateSummary {
   invitee_count: number
   balance_money: number
   earned_money: number
-  /** On the bonus reward: what the user and each invitee receive, in quota */
+  /** On the bonus reward: what the user and each invitee receive once the invitee has paid as much, in quota */
   invite_bonus_quota?: number
   /** On the bonus reward: what invitees' payments have earned, in quota */
   invite_bonus_earned?: number

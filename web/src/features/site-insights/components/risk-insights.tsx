@@ -424,6 +424,8 @@ function useGiftStatusLabel(): (name: string) => string {
         return t('Blocked: inviter’s cap reached')
       case 'email_blocked':
         return t('Blocked: email refused')
+      case 'pending':
+        return t('Waiting for the invitee to pay')
       case 'email_signup':
         return t('Not gifted: email sign-up')
       default:
@@ -669,7 +671,7 @@ export function GiftGuardPanel(props: {
         })
       }
       help={t(
-        'Each invited sign-up in the range and what the gift guard decided. Blocked means the address had already claimed one, the inviter’s cap was reached, or the email was refused; an email sign-up gets no gift by policy and is not a block.'
+        'Each invited sign-up in the range and what the gift guard decided. An invite bonus waits for the invitee to pay, then counts on the day it was given or blocked. Blocked means the address had already claimed one, the inviter’s cap was reached, or the email was refused; an email sign-up gets no gift by policy and is not a block.'
       )}
     >
       <div className='grid gap-4'>

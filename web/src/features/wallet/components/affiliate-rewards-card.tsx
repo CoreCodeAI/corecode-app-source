@@ -31,6 +31,7 @@ import { useStatus } from '@/hooks/use-status'
 import { formatQuota } from '@/lib/format'
 
 import { useAffiliate } from '../hooks/use-affiliate'
+import { useInviteBonusTerms } from '../hooks/use-invite-bonus-terms'
 import type { UserWalletData } from '../types'
 import { AffiliateRecordsDialog } from './dialogs/affiliate-records-dialog'
 import { TransferDialog } from './dialogs/transfer-dialog'
@@ -122,6 +123,7 @@ export function AffiliateRewardsCard(props: AffiliateRewardsCardProps) {
   const { t } = useTranslation()
   const aff = useAffiliate()
   const { status } = useStatus()
+  const bonusTerms = useInviteBonusTerms(aff.summary?.invite_bonus_quota ?? 0)
   const [transferOpen, setTransferOpen] = useState(false)
   const [legacyOpen, setLegacyOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
@@ -220,10 +222,7 @@ export function AffiliateRewardsCard(props: AffiliateRewardsCardProps) {
     rate: account.rate,
   })
   if (onBonus) {
-    desc = t(
-      'Friends who sign up with your link get {{bonus}}, and you get {{bonus}} after their first payment.',
-      { bonus }
-    )
+    desc = bonusTerms
   } else if (account.tier === 'distributor') {
     desc = t(
       'You earn {{rate}}% from your invitees and {{second}}% from the users they invite.',

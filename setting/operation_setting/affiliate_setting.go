@@ -37,9 +37,9 @@ type AffiliateSetting struct {
 	// bonus, given to sign-ups from one address in 30 days; 0 is no bound.
 	GiftIpLimit int `json:"gift_ip_limit"`
 	// InviteBonus is what an inviter on the bonus reward and each of their
-	// invitees receive, in display currency: the invitee when they sign up,
-	// the inviter once the invitee has paid at least as much. 0 gives
-	// nothing.
+	// invitees receive, in display currency, once the invitee has paid at
+	// least as much; only an invitee who signed up through an OAuth provider
+	// receives theirs. 0 gives nothing.
 	InviteBonus float64 `json:"invite_bonus"`
 	// GiftBlockedEmailDomains lists address domains, one per line or comma
 	// separated, whose sign-ups receive no gift.

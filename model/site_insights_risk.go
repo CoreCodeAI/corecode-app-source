@@ -833,7 +833,8 @@ func readRedeemedCodes(end int64, ids []int) (map[int]int64, error) {
 
 // fillSignupGifts counts the invite sign-up gift's outcomes in the range and
 // names the inviters whose invitees the anti-farm checks refused most.
-// email_signup is a policy exclusion, not a block. Staff, as invitee or as
+// email_signup is a policy exclusion and pending an invite bonus waiting for
+// the invitee's payment, neither a block. Staff, as invitee or as
 // inviter, are left out.
 func fillSignupGifts(r InsightsRange, staff map[int]bool, result *RiskInsights) error {
 	var outcomes []struct {

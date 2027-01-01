@@ -47,7 +47,7 @@ func StartAffiliateSettlementTask() {
 
 // RunAffiliateSettlementOnce starts counting for invitees that have no
 // referral yet, settles every invitee whose consumption grew, and gives the
-// invite bonus to inviters whose invitees have paid. With the program off it
+// invite bonus to inviters whose invitees have paid and to those invitees. With the program off it
 // still moves the marks, so consumption while it was off never earns
 // commission later, and it gives no bonus.
 func RunAffiliateSettlementOnce() {
@@ -98,15 +98,23 @@ func RunAffiliateSettlementOnce() {
 	if !operation_setting.GetAffiliateSetting().Enabled {
 		return
 	}
+	payInviteBonuses(ctx, "inviters", model.AffiliateInviteBonusesDue, model.PayAffiliateInviteBonus)
+	payInviteBonuses(ctx, "invitees", model.InviteeBonusesDue, model.PayInviteeBonus)
+}
+
+// payInviteBonuses gives one side's invite bonus for every invitee due. The
+// two sides run separately, so one side's failure leaves the other's paid and
+// is retried the next hour.
+func payInviteBonuses(ctx context.Context, side string, due func(afterId int, limit int) ([]int, error), pay func(userId int) (bool, error)) {
 	bonuses, afterId := 0, 0
 	for {
-		userIds, err := model.AffiliateInviteBonusesDue(afterId, affiliateSettleBatchSize)
+		userIds, err := due(afterId, affiliateSettleBatchSize)
 		if err != nil {
 			logger.LogWarn(ctx, common.LogText("affiliate invite bonus query failed: %v", err))
 			return
 		}
 		for _, userId := range userIds {
-			given, err := model.PayAffiliateInviteBonus(userId)
+			given, err := pay(userId)
 			if err != nil {
 				logger.LogWarn(ctx, common.LogText("affiliate invite bonus failed for user %d: %v", userId, err))
 				continue
@@ -121,6 +129,6 @@ func RunAffiliateSettlementOnce() {
 		afterId = userIds[len(userIds)-1]
 	}
 	if bonuses > 0 {
-		logger.LogInfo(ctx, common.LogText("affiliate invite bonus: given=%d", bonuses))
+		logger.LogInfo(ctx, common.LogText("affiliate invite bonus: side=%s given=%d", side, bonuses))
 	}
 }

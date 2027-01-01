@@ -141,7 +141,12 @@ it('shows the invite bonus instead of a rate on the bonus reward', async () => {
   expect(await screen.findByLabelText('Referral link')).toBeVisible()
   expect(screen.queryByText('Rate 5%')).toBeNull()
   expect(screen.getByText(/each$/)).toBeVisible()
-  expect(screen.getByText(/after their first payment/)).toBeVisible()
+  // The bonus waits for the friend's payment, and an email sign-up gets none.
+  expect(
+    screen.getByText(
+      /has paid at least CN¥5 in total, you each get \$5.*not directly with an email address/
+    )
+  ).toBeVisible()
   expect(screen.getByText('Invite bonuses earned')).toBeVisible()
   expect(screen.queryByText('Commission balance')).toBeNull()
   expect(

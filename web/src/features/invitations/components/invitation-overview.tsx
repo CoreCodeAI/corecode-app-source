@@ -24,6 +24,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAffiliate } from '@/features/wallet/hooks/use-affiliate'
+import { useInviteBonusTerms } from '@/features/wallet/hooks/use-invite-bonus-terms'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatQuota } from '@/lib/format'
 
@@ -48,6 +49,7 @@ export function InvitationOverview(props: InvitationOverviewProps) {
   // commission is shown only when some was earned before.
   const onBonus = account?.reward === 'bonus'
   const bonus = formatQuota(aff.summary?.invite_bonus_quota ?? 0)
+  const bonusTerms = useInviteBonusTerms(aff.summary?.invite_bonus_quota ?? 0)
   const stats: [string, string][] = [
     [t('Invites'), formatNumber(props.inviteeCount, locale)],
     [t('Invitee spend'), formatQuota(props.totals.used_quota)],
@@ -124,12 +126,7 @@ export function InvitationOverview(props: InvitationOverviewProps) {
         )}
         {link}
         {onBonus && account && account.rate > 0 && (
-          <p className='text-muted-foreground text-xs'>
-            {t(
-              'Friends who sign up with your link get {{bonus}}, and you get {{bonus}} after their first payment.',
-              { bonus }
-            )}
-          </p>
+          <p className='text-muted-foreground text-xs'>{bonusTerms}</p>
         )}
         <dl className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
           {stats.map(([label, value]) => (

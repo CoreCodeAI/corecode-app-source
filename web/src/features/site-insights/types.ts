@@ -1017,7 +1017,7 @@ export type RiskInsights = StaleHours & {
         gift_usd?: number
       })[]
     | null
-  /** Invite sign-up gift rows created in the range by status (gifted, ip_used, cap_reached, email_blocked, email_signup...), count desc. */
+  /** Invite sign-up gift rows created in the range by status (gifted, pending, ip_used, cap_reached, email_blocked, email_signup...), count desc. */
   signup_gifts?: NamedCount[] | null
   /** Top 10 inviters by blocked (ip_used, cap_reached, email_blocked; email_signup is not a block), then gifted. */
   gift_block_inviters?: (UserRef & { blocked: number; gifted: number })[] | null

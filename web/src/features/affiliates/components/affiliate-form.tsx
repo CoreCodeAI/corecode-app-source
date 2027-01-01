@@ -284,7 +284,7 @@ export function AffiliateForm(props: AffiliateFormProps) {
                 <FormLabel>{t('Enable invitation program')}</FormLabel>
                 <FormDescription>
                   {t(
-                    'Every customer can invite. On the bonus reward both sides receive the invite bonus; on the commission reward the inviter earns their rate on what invitees pay for and use. Turning it off hides the program; earned commission is kept.'
+                    'Every customer can invite. On the bonus reward both sides receive the invite bonus once the invitee has paid enough; on the commission reward the inviter earns their rate on what invitees pay for and use. Turning it off hides the program; earned commission is kept.'
                   )}
                 </FormDescription>
               </SettingsSwitchContent>
@@ -344,7 +344,7 @@ export function AffiliateForm(props: AffiliateFormProps) {
             'invite_bonus',
             t('Invite bonus'),
             t(
-              'What a customer on the bonus reward and each user they invite receive in the wallet: the invitee at sign-up, the inviter once the invitee has paid at least as much. Channels, rates you set, and customers who had invited someone before the bonus keep their commission. 0 turns it off.'
+              'What a customer on the bonus reward and each user they invite receive in the wallet once the invitee has paid at least as much. Nothing is given at sign-up, and an invitee who signed up directly with an email address receives none. Channels, rates you set, and customers who had invited someone before the bonus keep their commission. 0 turns it off.'
             ),
             0.01
           )}
@@ -352,14 +352,14 @@ export function AffiliateForm(props: AffiliateFormProps) {
             'gift_ip_limit',
             t('Gifts per address'),
             t(
-              'The most sign-up gifts, a channel plan or the invite bonus, that sign-ups from one address receive in 30 days. 0 is no limit.'
+              'The most gifts, a channel plan at sign-up or an invite bonus after payment, that accounts signed up from one address receive in 30 days. 0 is no limit.'
             )
           )}
           {numberField(
             'gift_daily_cap',
             t('Daily gifts per channel'),
             t(
-              "The most sign-up gifts one inviter's invitees receive in 24 hours; later sign-ups still bind but receive nothing. 0 is no limit."
+              "The most gifts one inviter's invitees receive in 24 hours, a channel plan at sign-up or an invite bonus after payment; later ones receive nothing. 0 is no limit."
             )
           )}
           <FormField

@@ -15,8 +15,8 @@ import (
 // AffiliateInviteBonus records an inviter's invite bonus for one invitee:
 // given once the invitee had paid at least the bonus, or withheld because the
 // two share an address. One row per invitee pays it once, however many
-// servers run the settlement. The invitee's own bonus, given at sign-up, is an
-// AffiliateSignupGift.
+// servers run the settlement. The invitee's own bonus, given on the same
+// payment condition, is an AffiliateSignupGift.
 type AffiliateInviteBonus struct {
 	Id        int    `json:"id"`
 	UserId    int    `json:"user_id" gorm:"uniqueIndex"` // the invitee
@@ -65,11 +65,124 @@ func AffiliateInviteBonusesDue(afterId int, limit int) ([]int, error) {
 	return ids, err
 }
 
+// paidForInviteBonusWithTx reports whether an invitee has paid at least
+// InviteBonus since their referral started, the condition for both sides'
+// bonus. Payments count as for commission (affiliatePaidCents), so a refunded
+// order does not.
+func paidForInviteBonusWithTx(tx *gorm.DB, inviteeId int) (bool, error) {
+	var referral AffiliateReferral
+	if err := tx.Select("paid_cents_at_start").Where("user_id = ?", inviteeId).First(&referral).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	paidCents, err := affiliatePaidCents(tx, inviteeId)
+	if err != nil {
+		return false, err
+	}
+	bonusCents := decimal.NewFromFloat(operation_setting.GetAffiliateSetting().InviteBonus).Mul(affiliatePrice()).Mul(decimal.NewFromInt(100)).Ceil().IntPart()
+	return paidCents-referral.PaidCentsAtStart >= bonusCents, nil
+}
+
+// InviteeBonusesDue returns, in user order after afterId, up to limit
+// invitees whose own invite bonus is pending and who have a paid top-up.
+// PayInviteeBonus decides whether they paid enough.
+func InviteeBonusesDue(afterId int, limit int) ([]int, error) {
+	var ids []int
+	err := DB.Model(&AffiliateSignupGift{}).
+		Where("user_id > ? AND status = ?", afterId, AffiliateSignupGiftPending).
+		Where("user_id IN (?)", paidTopUps(DB).Select("user_id")).
+		Order("user_id").Limit(limit).Pluck("user_id", &ids).Error
+	return ids, err
+}
+
+// PayInviteeBonus gives an invitee the invite bonus their sign-up left
+// pending, once they have paid as much as their inviter's bonus requires
+// (paidForInviteBonusWithTx), and reports whether it was given. Only a pending
+// row is paid, so a user whose bonus was given at sign-up, was withheld or was
+// never recorded gets nothing here.
+//
+// The blocked domains are checked again, and the per-address and per-inviter
+// limits are counted now, when the bonus would be given; a bonus they withhold
+// is never given later. While the program or the bonus is off, or either
+// account is disabled, or the inviter has lost their invite rights, the bonus
+// stays pending. The inviter's affiliate row is locked first, as at sign-up,
+// and the row leaves the pending status in the transaction that credits the
+// wallet, so repeated or concurrent runs pay once.
+func PayInviteeBonus(userId int) (bool, error) {
+	setting := operation_setting.GetAffiliateSetting()
+	if !setting.Enabled {
+		return false, nil
+	}
+	bonus, err := AffiliateInviteBonusQuota()
+	if err != nil || bonus <= 0 {
+		return false, err
+	}
+	var gift AffiliateSignupGift
+	if err := DB.Where("user_id = ? AND status = ?", userId, AffiliateSignupGiftPending).First(&gift).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	given := false
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		var affiliate Affiliate
+		if err := lockForUpdate(tx).Where("user_id = ?", gift.InviterId).First(&affiliate).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		var enabled int64
+		if err := tx.Model(&User{}).Where("id IN ? AND status = ?", []int{gift.InviterId, userId}, common.UserStatusEnabled).Count(&enabled).Error; err != nil {
+			return err
+		}
+		if affiliate.Rate <= 0 || enabled != 2 {
+			return nil
+		}
+		paid, err := paidForInviteBonusWithTx(tx, userId)
+		if err != nil || !paid {
+			return err
+		}
+		var invitee User
+		if err := tx.Select("id", "email").Where("id = ?", userId).First(&invitee).Error; err != nil {
+			return err
+		}
+		status := AffiliateSignupGiftEmailBlocked
+		if !setting.GiftEmailDomainBlocked(invitee.Email) {
+			if status, err = signupGiftLimitWithTx(tx, gift.InviterId, gift.Ip); err != nil {
+				return err
+			}
+		}
+		result := tx.Model(&AffiliateSignupGift{}).Where("id = ? AND status = ?", gift.Id, AffiliateSignupGiftPending).
+			Updates(map[string]any{"status": status, "quota": int64(bonus), "created_at": common.GetTimestamp()})
+		if result.Error != nil || result.RowsAffected != 1 {
+			return result.Error
+		}
+		if status != AffiliateSignupGiftGiven {
+			common.SysLog(common.LogText("withheld the sign-up gift of user %d invited by %d: %s", userId, gift.InviterId, status))
+			return nil
+		}
+		if err := creditTopUpQuota(tx, userId, bonus, nil); err != nil {
+			return err
+		}
+		given = true
+		return nil
+	})
+	if err != nil || !given {
+		return false, err
+	}
+	syncCreditUserQuotaCache(userId, bonus, common.LogText("invite bonus"))
+	RecordLog(userId, LogTypeSystem, common.NewMessage("Invitation bonus {{quota}}", map[string]any{"quota": logger.FormatQuota(bonus)}))
+	return true, nil
+}
+
 // PayAffiliateInviteBonus gives an invitee's inviter, when they are on the
 // bonus reward, InviteBonus in the wallet once the invitee has paid at least
-// that much since their referral started, and reports whether it was given.
-// Payments count as for commission (affiliatePaidCents). An
-// inviter who shares an address with the invitee (SharesAddress) gets
+// that much since their referral started (paidForInviteBonusWithTx), and
+// reports whether it was given. An inviter who shares an address with the invitee (SharesAddress) gets
 // nothing, unless a root user exempted them (AffiliateAddressExemption), and
 // the refusal is recorded so it is never paid later.
 func PayAffiliateInviteBonus(userId int) (bool, error) {
@@ -81,7 +194,6 @@ func PayAffiliateInviteBonus(userId int) (bool, error) {
 	if err != nil || bonus <= 0 {
 		return false, err
 	}
-	bonusCents := decimal.NewFromFloat(setting.InviteBonus).Mul(affiliatePrice()).Mul(decimal.NewFromInt(100)).Ceil().IntPart()
 	var invitee User
 	if err := DB.Select("id", "username", "inviter_id").Where("id = ?", userId).First(&invitee).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -124,19 +236,9 @@ func PayAffiliateInviteBonus(userId int) (bool, error) {
 		if inviter.Status != common.UserStatusEnabled || affiliate.Rate <= 0 || affiliate.Tier != "" || affiliate.Reward == AffiliateRewardCommission {
 			return nil
 		}
-		var referral AffiliateReferral
-		if err := tx.Select("paid_cents_at_start").Where("user_id = ?", userId).First(&referral).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return nil
-			}
+		paid, err := paidForInviteBonusWithTx(tx, userId)
+		if err != nil || !paid {
 			return err
-		}
-		paidCents, err := affiliatePaidCents(tx, userId)
-		if err != nil {
-			return err
-		}
-		if paidCents-referral.PaidCentsAtStart < bonusCents {
-			return nil
 		}
 		status := AffiliateInviteBonusGiven
 		if selfInvited {

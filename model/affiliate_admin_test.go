@@ -71,9 +71,14 @@ func TestAffiliateAdminDatabaseMatrix(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, []int{c.Id}, listed(AffiliateListFilter{Type: "revoked"}))
 
+			for i, status := range []string{AffiliateSignupGiftGiven, AffiliateSignupGiftPending, AffiliateSignupGiftPending, AffiliateSignupGiftIpUsed} {
+				require.NoError(t, DB.Create(&AffiliateSignupGift{UserId: 9001 + i, InviterId: a.Id, Status: status}).Error)
+			}
 			overview, err := GetAffiliateOverview()
 			require.NoError(t, err)
 			assert.EqualValues(t, 3, overview.Inviters)
+			assert.EqualValues(t, 1, overview.SignupGifts)
+			assert.EqualValues(t, 1, overview.SignupGiftsWithheld, "a bonus waiting for payment is not withheld")
 			assert.EqualValues(t, 1, overview.Channels)
 			assert.EqualValues(t, 4, overview.Invitees)
 

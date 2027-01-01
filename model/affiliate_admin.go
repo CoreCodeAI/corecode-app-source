@@ -171,7 +171,8 @@ func ListAffiliates(filter AffiliateListFilter, pageInfo *common.PageInfo) ([]*A
 // AffiliateOverview sums the invitation program over every user. Inviters
 // counts users with at least one invitee; amounts are quota units.
 // SignupGifts and SignupGiftsWithheld count sign-up gifts given and withheld
-// by a limit in the last 24 hours.
+// by a limit in the last 24 hours; an invite bonus waiting for the invitee's
+// payment is in neither.
 type AffiliateOverview struct {
 	Inviters               int64 `json:"inviters"`
 	Channels               int64 `json:"channels"`
@@ -219,8 +220,8 @@ func GetAffiliateOverview() (*AffiliateOverview, error) {
 		Withheld int64
 	}
 	if err := DB.Model(&AffiliateSignupGift{}).Where("created_at >= ?", common.GetTimestamp()-affiliateSignupGiftWindow).
-		Select("COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS given, COALESCE(SUM(CASE WHEN status <> ? THEN 1 ELSE 0 END), 0) AS withheld",
-			AffiliateSignupGiftGiven, AffiliateSignupGiftGiven).
+		Select("COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS given, COALESCE(SUM(CASE WHEN status NOT IN ? THEN 1 ELSE 0 END), 0) AS withheld",
+			AffiliateSignupGiftGiven, []string{AffiliateSignupGiftGiven, AffiliateSignupGiftPending}).
 		Scan(&gifts).Error; err != nil {
 		return nil, err
 	}

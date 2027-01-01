@@ -541,6 +541,7 @@ describe('risk tab', () => {
       signup_gifts: [
         { name: 'ip_used', count: 2 },
         { name: 'gifted', count: 1 },
+        { name: 'pending', count: 1 },
       ],
       gift_block_inviters: [
         { user_id: 1, username: 'boss', blocked: 2, gifted: 1 },
@@ -567,7 +568,10 @@ describe('risk tab', () => {
       )
     ).toBeInTheDocument()
     expect(
-      screen.getByText('2 of 3 gift claims were blocked.')
+      screen.getByText('2 of 4 gift claims were blocked.')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Waiting for the invitee to pay')
     ).toBeInTheDocument()
     expect(
       screen.getByText('Blocked: address already claimed')

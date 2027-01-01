@@ -409,3 +409,26 @@ it('lets an inviter replace the code in their link', async () => {
   )) as HTMLInputElement
   await vi.waitFor(() => expect(link.value).toMatch(/ref=alice-ai$/))
 })
+
+it('says the bonus waits for payment and that an email sign-up gets none', async () => {
+  renderPage(
+    {
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 20,
+      totals: { used_quota: 0, commission_base: 0, commission: 0 },
+      gift_plan_title: '',
+    },
+    {
+      affiliate: { rate: 5, reward: 'bonus', earned: 0, balance: 0 } as never,
+      aff_code: 'BN01',
+      invite_bonus_quota: 5 * QUOTA,
+    } as never
+  )
+  expect(
+    await screen.findByText(
+      /has paid at least CN¥5 in total, you each get \$5.*not directly with an email address/
+    )
+  ).toBeVisible()
+})
