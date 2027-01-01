@@ -79,14 +79,9 @@ export function siteIsDarkOnly(): boolean {
  * in `ConsoleHiddenSurfaces`:
  *
  * - `claude_code_banner`: the pricing page's link to the Claude Code guide.
- * - `model_trace_banner`: the pricing page's ModelTrace fingerprint check,
- *   which reads a file only corecode-infra publishes.
  * - `corecode_docs`: links into the guides under corecode.live/docs/.
  */
-export type ConsoleSurface =
-  | 'claude_code_banner'
-  | 'model_trace_banner'
-  | 'corecode_docs'
+export type ConsoleSurface = 'claude_code_banner' | 'corecode_docs'
 
 /** The surfaces `/api/status` names as hidden, as a set. */
 export function hiddenSurfaces(

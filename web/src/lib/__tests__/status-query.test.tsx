@@ -305,12 +305,12 @@ describe('the status request index.html sends', () => {
 describe('mapStatusDataToConfig site options', () => {
   test('stores the hidden surfaces and price currencies a site sends', () => {
     const config = mapStatusDataToConfig({
-      console_hidden_surfaces: ['corecode_docs', ' model_trace_banner '],
+      console_hidden_surfaces: ['corecode_docs', ' claude_code_banner '],
       price_board_currencies: ['RUB', 'USD', 7],
     })
     expect(config.hiddenSurfaces).toEqual([
       'corecode_docs',
-      'model_trace_banner',
+      'claude_code_banner',
     ])
     expect(config.priceBoardCurrencies).toEqual(['RUB', 'USD'])
   })

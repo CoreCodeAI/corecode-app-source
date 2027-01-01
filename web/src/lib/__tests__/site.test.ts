@@ -89,13 +89,9 @@ describe('hidden surfaces', () => {
     }
     expect(isSurfaceHidden(status, 'claude_code_banner')).toBe(true)
     expect(isSurfaceHidden(status, 'corecode_docs')).toBe(true)
-    expect(isSurfaceHidden(status, 'model_trace_banner')).toBe(false)
-    expect(
-      isSurfaceHidden(
-        { console_hidden_surfaces: 'model_trace_banner,corecode_docs' },
-        'model_trace_banner'
-      )
-    ).toBe(true)
+    const listed = { console_hidden_surfaces: 'claude_code_banner,other' }
+    expect(isSurfaceHidden(listed, 'claude_code_banner')).toBe(true)
+    expect(isSurfaceHidden(listed, 'corecode_docs')).toBe(false)
   })
 })
 

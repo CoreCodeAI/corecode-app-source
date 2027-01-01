@@ -27,7 +27,7 @@ import { useStatus } from '@/hooks/use-status'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { isSurfaceHidden } from '@/lib/site'
 
-import { LoadingSkeleton, ModelCheckBanner, PriceBoard } from './components'
+import { LoadingSkeleton, PriceBoard } from './components'
 import { VIEW_MODES } from './constants'
 import { usePricingData } from './hooks/use-pricing-data'
 import { usePricingUrlState } from './hooks/use-pricing-url-state'
@@ -132,12 +132,6 @@ export function Pricing() {
           </header>
 
           <main className='flex min-w-0 flex-col gap-4'>
-            {/* CoreCode fork: the fingerprint check sits above the prices it vouches for on a
-                wide screen, and below them on a phone, where prices come first. */}
-            {!isSurfaceHidden(status, 'model_trace_banner') && (
-              <ModelCheckBanner className='order-last md:order-none' />
-            )}
-
             <PriceBoard
               models={models || []}
               groupRatio={groupRatio || {}}
