@@ -199,14 +199,6 @@ func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
 	reference := fmt.Sprintf("new-api-ref-%d-%d-%s", user.Id, time.Now().UnixMilli(), randstr.String(4))
 	referenceId := "ref_" + common.Sha1([]byte(reference))
 
-	payLink, err := genStripeLink(stripeCheckoutParams(referenceId, user.StripeCustomer, user.Email, payMoney, hkdCents,
-		system_setting.SiteName()+" 余额充值", stripeWalletMethods[req.PaymentMethod], req.SuccessURL, req.CancelURL))
-	if err != nil {
-		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create Checkout Session user_id=%d trade_no=%s amount=%d error=%q", id, referenceId, req.Amount, err.Error()))
-		paymentError(c, common.NewMessage("Failed to start payment"))
-		return
-	}
-
 	amount := req.Amount
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
 		amount = decimal.NewFromInt(amount).Div(decimal.NewFromFloat(common.QuotaPerUnit)).IntPart()
@@ -222,10 +214,22 @@ func (*StripeAdaptor) RequestPay(c *gin.Context, req *StripePayRequest) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	err = topUp.Insert()
+	// CoreCode: the order is recorded before its page exists, so the card
+	// order limit also covers concurrent requests.
+	err = model.InsertTopUpWithinCardLimit(topUp)
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create top-up order user_id=%d trade_no=%s amount=%d error=%q", id, referenceId, req.Amount, err.Error()))
-		paymentError(c, common.NewMessage("Failed to create order"))
+		paymentError(c, orderInsertError(err))
+		return
+	}
+	payLink, err := genStripeLink(stripeCheckoutParams(referenceId, user.StripeCustomer, user.Email, payMoney, hkdCents,
+		system_setting.SiteName()+" 余额充值", stripeWalletMethods[req.PaymentMethod], req.SuccessURL, req.CancelURL))
+	if err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create Checkout Session user_id=%d trade_no=%s amount=%d error=%q", id, referenceId, req.Amount, err.Error()))
+		if deleteErr := topUp.DeleteUnopened(); deleteErr != nil {
+			logger.LogError(c.Request.Context(), common.LogText("Stripe failed to delete unopened order trade_no=%s error=%q", referenceId, deleteErr.Error()))
+		}
+		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}
 	logger.LogInfo(c.Request.Context(), common.LogText("Stripe top-up order created user_id=%d trade_no=%s amount=%d money=%.2f hkd_cents=%d hkd_per_cny=%s", id, referenceId, req.Amount, payMoney, hkdCents, rate.String()))

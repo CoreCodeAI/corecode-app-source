@@ -42,6 +42,7 @@
     "Try in the playground": "플레이그라운드에서 사용해 보기",
     "View API keys": "API 키 보기",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "응답이 생성되는 대로 클라이언트에 스트리밍되었는지 여부입니다. Claude Code는 모든 응답을 스트리밍합니다.",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "지난 24시간 동안 결제되지 않은 은행 카드 주문이 {{count}}건 있어 새 주문을 만들 수 없습니다. Alipay 또는 WeChat Pay로 결제하거나 나중에 다시 시도해 주세요.",
     "Your balance is too low for this request. Top up to keep chatting.": "잔액이 부족하여 이 요청을 처리할 수 없습니다. 충전하면 대화를 계속할 수 있습니다.",
     "{{count}} API keys in total": "총 {{count}}개의 API 키",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}: 입력 {{input}} · 출력 {{output}} / 100만 토큰",

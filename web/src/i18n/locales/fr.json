@@ -42,6 +42,7 @@
     "Try in the playground": "Essayer dans le terrain de jeu",
     "View API keys": "Voir les clés API",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "Indique si la réponse a été diffusée au client au fil de sa génération. Claude Code diffuse chaque réponse.",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "Vous avez {{count}} commandes par carte bancaire impayées au cours des dernières 24 heures ; impossible d'en ouvrir une autre. Payez avec Alipay ou WeChat Pay, ou réessayez plus tard.",
     "Your balance is too low for this request. Top up to keep chatting.": "Votre solde est trop bas pour cette requête. Rechargez pour continuer à discuter.",
     "{{count}} API keys in total": "{{count}} clés API au total",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}} : entrée {{input}} · sortie {{output}} par 1M de tokens",

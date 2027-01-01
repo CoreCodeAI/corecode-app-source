@@ -440,6 +440,15 @@ func validateTopUpQuota(amount int64) (int, error) {
 	return 0, common.NewMessage("Invalid top-up amount")
 }
 
+// orderInsertError is what a customer is told when a card order is not
+// recorded: the card order limit as it is, anything else as a failure.
+func orderInsertError(err error) error {
+	if errors.Is(err, model.ErrUnpaidCardOrderLimit) {
+		return err
+	}
+	return common.NewMessage("Failed to create order")
+}
+
 // paymentError answers payment endpoints in their {"message": "error",
 // "data": text} shape. When err is or wraps a *common.Message, the response
 // also carries message_key and message_params for the web console.

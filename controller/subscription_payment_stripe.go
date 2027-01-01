@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 	"github.com/stripe/stripe-go/v81"
 	"github.com/stripe/stripe-go/v81/checkout/session"
 	"github.com/thanhpk/randstr"
@@ -86,22 +87,17 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 	reference := fmt.Sprintf("sub-stripe-ref-%d-%d-%s", user.Id, time.Now().UnixMilli(), randstr.String(4))
 	referenceId := "sub_ref_" + common.Sha1([]byte(reference))
 
-	var payLink string
-	if plan.StripePriceId != "" {
-		payLink, err = genStripeSubscriptionLink(referenceId, user.StripeCustomer, user.Email, plan.StripePriceId)
-	} else {
-		rate, rateErr := stripeHKDPerCNY(c.Request.Context())
-		if rateErr != nil {
+	var rate decimal.Decimal
+	if plan.StripePriceId == "" {
+		rate, err = stripeHKDPerCNY(c.Request.Context())
+		if err != nil {
 			paymentError(c, common.NewMessage("Failed to start payment"))
 			return
 		}
-		payLink, err = genStripeLink(stripeCheckoutParams(referenceId, user.StripeCustomer, user.Email, plan.PriceAmount, stripeHKDCents(plan.PriceAmount, rate),
-			plan.Title, stripeWalletMethods[method], "", ""))
-	}
-	if err != nil {
-		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create subscription payment link trade_no=%s plan_id=%d error=%q", referenceId, plan.Id, err.Error()))
-		paymentError(c, common.NewMessage("Failed to start payment"))
-		return
+	} else {
+		// A dashboard Price's checkout offers every method, cards among them,
+		// whatever the customer chose, and the order says so.
+		method = model.PaymentMethodStripe
 	}
 
 	order := &model.SubscriptionOrder{
@@ -115,8 +111,25 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	if err := order.Insert(); err != nil {
-		paymentError(c, common.NewMessage("Failed to create order"))
+	if err := model.InsertSubscriptionOrderWithinCardLimit(order); err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create subscription order trade_no=%s plan_id=%d error=%q", referenceId, plan.Id, err.Error()))
+		paymentError(c, orderInsertError(err))
+		return
+	}
+
+	var payLink string
+	if plan.StripePriceId != "" {
+		payLink, err = genStripeSubscriptionLink(referenceId, user.StripeCustomer, user.Email, plan.StripePriceId)
+	} else {
+		payLink, err = genStripeLink(stripeCheckoutParams(referenceId, user.StripeCustomer, user.Email, plan.PriceAmount, stripeHKDCents(plan.PriceAmount, rate),
+			plan.Title, stripeWalletMethods[method], "", ""))
+	}
+	if err != nil {
+		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to create subscription payment link trade_no=%s plan_id=%d error=%q", referenceId, plan.Id, err.Error()))
+		if deleteErr := order.DeleteUnopened(); deleteErr != nil {
+			logger.LogError(c.Request.Context(), common.LogText("Stripe failed to delete unopened order trade_no=%s error=%q", referenceId, deleteErr.Error()))
+		}
+		paymentError(c, common.NewMessage("Failed to start payment"))
 		return
 	}
 

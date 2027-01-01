@@ -88,8 +88,8 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	if err := order.Insert(); err != nil {
-		paymentError(c, common.NewMessage("Failed to create order"))
+	if err := model.InsertSubscriptionOrderWithinCardLimit(order); err != nil {
+		paymentError(c, orderInsertError(err))
 		return
 	}
 

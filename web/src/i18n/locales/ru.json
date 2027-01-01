@@ -42,6 +42,7 @@
     "Try in the playground": "Попробовать в песочнице",
     "View API keys": "Показать API-ключи",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "Передавался ли ответ клиенту потоком по мере генерации. Claude Code передаёт каждый ответ потоком.",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "За последние 24 часа у вас есть неоплаченные заказы по банковской карте ({{count}}), поэтому новый открыть нельзя. Оплатите через Alipay или WeChat Pay либо повторите попытку позже.",
     "Your balance is too low for this request. Top up to keep chatting.": "Недостаточно средств для этого запроса. Пополните баланс, чтобы продолжить.",
     "{{count}} API keys in total": "Всего API-ключей: {{count}}",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}: ввод {{input}} · вывод {{output}} за 1 млн токенов",

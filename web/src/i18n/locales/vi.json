@@ -42,6 +42,7 @@
     "Try in the playground": "Dùng thử trong sân chơi",
     "View API keys": "Xem khóa API",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "Cho biết phản hồi có được truyền trực tuyến tới máy khách khi đang tạo hay không. Claude Code truyền trực tuyến mọi phản hồi.",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "Bạn có {{count}} đơn thanh toán bằng thẻ ngân hàng chưa trả trong 24 giờ qua nên chưa thể tạo thêm đơn. Hãy thanh toán bằng Alipay hoặc WeChat Pay, hoặc thử lại sau.",
     "Your balance is too low for this request. Top up to keep chatting.": "Số dư của bạn không đủ cho yêu cầu này. Hãy nạp tiền để tiếp tục trò chuyện.",
     "{{count}} API keys in total": "Tổng cộng {{count}} khóa API",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}: đầu vào {{input}} · đầu ra {{output}} mỗi 1 triệu token",

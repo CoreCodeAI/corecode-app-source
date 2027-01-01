@@ -138,9 +138,9 @@ func RequestDodoPaymentsPay(c *gin.Context) {
 		CreateTime:      time.Now().Unix(),
 		Status:          common.TopUpStatusPending,
 	}
-	if err := topUp.Insert(); err != nil {
+	if err := model.InsertTopUpWithinCardLimit(topUp); err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Dodo Payments failed to create top-up order user_id=%d trade_no=%s error=%q", id, tradeNo, err.Error()))
-		paymentError(c, common.NewMessage("Failed to create order"))
+		paymentError(c, orderInsertError(err))
 		return
 	}
 	logger.LogInfo(c.Request.Context(), common.LogText("Dodo Payments top-up order created user_id=%d trade_no=%s amount=%d money=%.2f test_mode=%t", id, tradeNo, req.Amount, payMoney, setting.DodoPaymentsTestMode))

@@ -42,6 +42,7 @@
     "Try in the playground": "プレイグラウンドで試す",
     "View API keys": "APIキーを表示",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "応答が生成と同時にクライアントへストリーミングされたかどうか。Claude Code の応答はすべてストリーミングです。",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "過去 24 時間に未払いの銀行カード注文が {{count}} 件あるため、新しい注文を作成できません。Alipay または WeChat Pay でお支払いいただくか、しばらくしてからもう一度お試しください。",
     "Your balance is too low for this request. Top up to keep chatting.": "残高が足りないため、このリクエストを実行できません。チャージすると会話を続けられます。",
     "{{count}} API keys in total": "合計 {{count}} 個のAPIキー",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}：入力 {{input}} · 出力 {{output}} / 100万トークン",

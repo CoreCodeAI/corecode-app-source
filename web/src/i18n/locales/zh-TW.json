@@ -42,6 +42,7 @@
     "Try in the playground": "在遊樂場試用",
     "View API keys": "查看 API 金鑰",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "回覆是否邊生成邊串流回傳給用戶端。Claude Code 的每次回覆都是串流的。",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "過去 24 小時內您有 {{count}} 筆未支付的銀行卡訂單，暫時不能再開新的銀行卡訂單。請改用支付寶或微信支付，或稍後再試。",
     "Your balance is too low for this request. Top up to keep chatting.": "餘額不足，無法完成這次請求。儲值後即可繼續對話。",
     "{{count}} API keys in total": "共 {{count}} 個 API 金鑰",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}：輸入 {{input}} · 輸出 {{output}} / 百萬 Token",

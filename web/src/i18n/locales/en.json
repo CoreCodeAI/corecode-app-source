@@ -42,6 +42,7 @@
     "Try in the playground": "Try in the playground",
     "View API keys": "View API keys",
     "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.": "Whether the reply was streamed to the client as it was generated. Claude Code streams every reply.",
+    "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.": "You have {{count}} unpaid bank card orders from the last 24 hours, so another one cannot be opened. Pay with Alipay or WeChat Pay instead, or try again later.",
     "Your balance is too low for this request. Top up to keep chatting.": "Your balance is too low for this request. Top up to keep chatting.",
     "{{count}} API keys in total": "{{count}} API keys in total",
     "{{model}}: input {{input}} · output {{output}} per 1M tokens": "{{model}}: input {{input}} · output {{output}} per 1M tokens",

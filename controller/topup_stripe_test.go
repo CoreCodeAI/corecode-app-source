@@ -6,8 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -639,4 +643,162 @@ func TestTopUpInvoiceIsIssuedOncePerOrder(t *testing.T) {
 	// Another order's form starts from that invoice's buyer.
 	issued["metadata"] = gin.H{"trade_no": "ref_earlier"}
 	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, owner, common.RoleCommonUser, ""), `"buyer":{"name":"Example GmbH","tax_id":"DE123456789","country":"DE","line1":"Hauptstr. 1"`)
+}
+
+// TestUnpaidCardOrdersAreLimitedUntilAPayment drives both Stripe order
+// endpoints as a card tester would, against a stub Stripe API.
+func TestUnpaidCardOrdersAreLimitedUntilAPayment(t *testing.T) {
+	confirmPaymentComplianceForTest(t)
+	previousAPISecret, previousWebhookSecret, previousQuotaPerUnit := setting.StripeApiSecret, setting.StripeWebhookSecret, common.QuotaPerUnit
+	previousDB, previousLogDB, previousRedis := model.DB, model.LOG_DB, common.RedisEnabled
+	previousType, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
+	previousMaster, previousSQLite := common.IsMasterNode, common.SQLitePath
+	// SQLite unless a PostgreSQL or MySQL DSN is given, where the concurrent
+	// requests below contend for the user's row.
+	t.Setenv("SQL_DSN", os.Getenv("TEST_CARD_LIMIT_SQL_DSN"))
+	t.Setenv("LOG_SQL_DSN", "")
+	common.IsMasterNode, common.RedisEnabled = false, false
+	common.SQLitePath = filepath.Join(t.TempDir(), "card-limit.db")
+	require.NoError(t, model.InitDB())
+	db := model.DB
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	if common.UsingMainDatabase(common.DatabaseTypeSQLite) {
+		sqlDB.SetMaxOpenConns(1)
+	}
+	require.NoError(t, db.AutoMigrate(&model.User{}, &model.TopUp{}, &model.Log{}, &model.SubscriptionPlan{}, &model.SubscriptionOrder{}, &model.UserSubscription{}, &model.UserContractBonus{}))
+	model.LOG_DB = db
+	common.QuotaPerUnit = 500000
+	setting.StripeApiSecret, setting.StripeWebhookSecret = "sk_test_123", "whsec_test"
+	setHKDPerCNYForTest(t, "1.1748")
+
+	var sessions atomic.Int64
+	var stripeDown atomic.Bool
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if stripeDown.Load() {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"type":"invalid_request_error","message":"down"}}`))
+			return
+		}
+		sessions.Add(1)
+		_, _ = w.Write([]byte(`{"id":"cs_test_1","object":"checkout.session","url":"https://checkout.stripe.com/c/pay/cs_test_1"}`))
+	}))
+	stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{URL: stripe.String(stub.URL)}))
+	t.Cleanup(func() {
+		stripe.SetBackend(stripe.APIBackend, nil)
+		stub.Close()
+		setting.StripeApiSecret, setting.StripeWebhookSecret, common.QuotaPerUnit = previousAPISecret, previousWebhookSecret, previousQuotaPerUnit
+		model.DB, model.LOG_DB, common.RedisEnabled = previousDB, previousLogDB, previousRedis
+		common.SetDatabaseTypes(previousType, previousLogType)
+		common.IsMasterNode, common.SQLitePath = previousMaster, previousSQLite
+		require.NoError(t, sqlDB.Close())
+	})
+
+	require.NoError(t, db.Create(&model.SubscriptionPlan{Id: 7501, Title: "新人福利包", PriceAmount: 29.9, TotalAmount: 500000,
+		DurationUnit: "day", DurationValue: 7, QuotaResetPeriod: "never", Enabled: true}).Error)
+	require.NoError(t, db.Create(&model.SubscriptionPlan{Id: 7502, Title: "月卡", PriceAmount: 99, TotalAmount: 500000,
+		DurationUnit: "month", DurationValue: 1, QuotaResetPeriod: "never", Enabled: true, StripePriceId: "price_1"}).Error)
+
+	newBuyer := func(name string) int {
+		user := &model.User{Username: name, AffCode: name, Status: common.UserStatusEnabled}
+		require.NoError(t, db.Create(user).Error)
+		return user.Id
+	}
+	gin.SetMode(gin.TestMode)
+	post := func(userID int, handler gin.HandlerFunc, body string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		ctx.Set("id", userID)
+		handler(ctx)
+		return recorder.Body.String()
+	}
+	opened := func(userID int, handler gin.HandlerFunc, body string) bool {
+		return strings.Contains(post(userID, handler, body), "cs_test_1")
+	}
+	const (
+		card      = `{"amount":100,"payment_method":"stripe_card"}`
+		anyMethod = `{"amount":100,"payment_method":"stripe"}`
+		alipay    = `{"amount":100,"payment_method":"stripe_alipay"}`
+		wechat    = `{"amount":100,"payment_method":"stripe_wechat_pay"}`
+		plan      = `{"plan_id":7501}`
+	)
+
+	// A Stripe failure opens no page and takes no place.
+	buyer := newBuyer("never_paid")
+	stripeDown.Store(true)
+	assert.False(t, opened(buyer, RequestStripePay, card))
+	assert.False(t, opened(buyer, SubscriptionRequestStripePay, plan))
+	stripeDown.Store(false)
+
+	// Top-ups and plans share the three places, whether the page is cards
+	// only or offers every method.
+	assert.True(t, opened(buyer, RequestStripePay, card))
+	assert.True(t, opened(buyer, RequestStripePay, anyMethod))
+	assert.True(t, opened(buyer, SubscriptionRequestStripePay, plan))
+	// Expired and failed orders keep their places.
+	require.NoError(t, db.Model(&model.TopUp{}).Where("user_id = ? AND payment_method = ?", buyer, "stripe_card").Update("status", common.TopUpStatusExpired).Error)
+	require.NoError(t, db.Model(&model.TopUp{}).Where("user_id = ? AND payment_method = ?", buyer, "stripe").Update("status", common.TopUpStatusFailed).Error)
+	before := sessions.Load()
+	for _, refused := range []string{
+		post(buyer, RequestStripePay, card),
+		post(buyer, RequestStripePay, anyMethod),
+		post(buyer, SubscriptionRequestStripePay, plan),
+		// A dashboard Price's page offers cards whatever was chosen.
+		post(buyer, SubscriptionRequestStripePay, `{"plan_id":7502,"payment_method":"stripe_alipay"}`),
+	} {
+		assert.Contains(t, refused, `"message":"error"`)
+		assert.Contains(t, refused, `"message_key":"You have {{count}} unpaid bank card orders`)
+		assert.Contains(t, refused, "Alipay or WeChat Pay")
+	}
+	assert.Equal(t, before, sessions.Load(), "a refused order opens no page")
+	assert.True(t, opened(buyer, RequestStripePay, alipay))
+	assert.True(t, opened(buyer, RequestStripePay, wechat))
+	assert.True(t, opened(buyer, SubscriptionRequestStripePay, `{"plan_id":7501,"payment_method":"stripe_alipay"}`))
+
+	// A plan bought with balance, which may be a gift, is not a payment.
+	require.NoError(t, db.Create(&model.SubscriptionOrder{UserId: buyer, PlanId: 7501, TradeNo: "balance_1",
+		PaymentMethod: model.PaymentMethodBalance, PaymentProvider: model.PaymentProviderBalance, Status: common.TopUpStatusSuccess}).Error)
+	assert.False(t, opened(buyer, RequestStripePay, card))
+
+	// Places free up after 24 hours.
+	old := common.GetTimestamp() - 24*60*60 - 1
+	require.NoError(t, db.Model(&model.TopUp{}).Where("user_id = ?", buyer).Update("create_time", old).Error)
+	require.NoError(t, db.Model(&model.SubscriptionOrder{}).Where("user_id = ?", buyer).Update("create_time", old).Error)
+	assert.True(t, opened(buyer, RequestStripePay, card))
+
+	// A successful top-up or plan order, by any method, lifts the limit.
+	for name, paid := range map[string]func(userID int) any{
+		"paid_top_up": func(userID int) any {
+			return &model.TopUp{UserId: userID, TradeNo: "paid_1", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess}
+		},
+		"paid_plan": func(userID int) any {
+			return &model.SubscriptionOrder{UserId: userID, TradeNo: "paid_2", PaymentMethod: "alipay", PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess}
+		},
+	} {
+		userID := newBuyer(name)
+		require.NoError(t, db.Create(paid(userID)).Error)
+		for range 5 {
+			assert.True(t, opened(userID, RequestStripePay, card), name)
+		}
+	}
+
+	// Concurrent requests cannot take more than three places.
+	racer := newBuyer("racer")
+	var won atomic.Int64
+	var group sync.WaitGroup
+	for i := range 12 {
+		group.Go(func() {
+			handler, body := gin.HandlerFunc(RequestStripePay), card
+			if i%2 == 0 {
+				handler, body = SubscriptionRequestStripePay, plan
+			}
+			if opened(racer, handler, body) {
+				won.Add(1)
+			}
+		})
+	}
+	group.Wait()
+	assert.Equal(t, int64(3), won.Load())
 }
