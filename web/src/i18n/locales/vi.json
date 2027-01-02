@@ -476,6 +476,8 @@
     "微软": "Microsoft",
     "GPT生图1-4K": "GPT Tạo ảnh 1–4K",
     "Seedance视频": "Seedance Video",
+    "综合生图": "Tạo ảnh đa mô hình",
+    "综合视频": "Video đa mô hình",
     "满血自建号池，高缓存，量有限。仅限 Claude Code CLI/桌面端App 使用": "Pool đầy đủ của chính chúng tôi: tỷ lệ cache cao, số lượng có hạn. Chỉ Claude Code CLI và ứng dụng desktop",
     "上游渠道满血号池，缓存率和速度视上游情况而定。": "Pool đầy đủ qua kênh thượng nguồn; tỷ lệ cache và tốc độ tùy thuộc vào thượng nguồn.",
     "Codex 号池：GPT-6.1 / GPT-6 全系列，支持其他CLI/SDK，Chat Completions 与 Responses": "Pool Codex: toàn bộ GPT-6.1 / GPT-6, dùng được với CLI và SDK khác, Chat Completions và Responses",

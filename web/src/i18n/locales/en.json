@@ -476,6 +476,8 @@
     "微软": "Microsoft",
     "GPT生图1-4K": "GPT Image 1–4K",
     "Seedance视频": "Seedance Video",
+    "综合生图": "Multi-Model Images",
+    "综合视频": "Multi-Model Video",
     "满血自建号池，高缓存，量有限。仅限 Claude Code CLI/桌面端App 使用": "Our own full-strength pool: high cache hit rate, limited supply. Claude Code CLI and desktop app only",
     "上游渠道满血号池，缓存率和速度视上游情况而定。": "Full-strength pool from upstream channels; cache hit rate and speed depend on the upstream.",
     "Codex 号池：GPT-6.1 / GPT-6 全系列，支持其他CLI/SDK，Chat Completions 与 Responses": "Codex pool: the full GPT-6.1 / GPT-6 range, works with other CLIs and SDKs, Chat Completions and Responses",
