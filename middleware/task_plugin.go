@@ -52,7 +52,7 @@ const taskPluginInvalidRouteResult = "plugin returned an invalid route result"
 const (
 	maxTaskPluginFormFields     = 256
 	maxTaskPluginMultipartParts = 256
-	maxTaskPluginFiles          = 32
+	maxTaskPluginFiles          = 64
 	maxTaskPluginFieldNameBytes = 256
 	maxTaskPluginFilenameBytes  = 255
 )

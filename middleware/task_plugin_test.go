@@ -475,6 +475,25 @@ func TestTaskPluginModelRewriteKeepsBorrowedBodies(t *testing.T) {
 	}
 }
 
+// Fifty is the most reference images a video model served through a plugin takes.
+func TestBuildTaskPluginRouteRequestAcceptsFiftyFiles(t *testing.T) {
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for i := range 50 {
+		_, err := writer.CreateFormFile("image[]", fmt.Sprintf("%d.png", i))
+		require.NoError(t, err)
+	}
+	require.NoError(t, writer.Close())
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/body", bytes.NewReader(body.Bytes()))
+	c.Request.Header.Set("Content-Type", writer.FormDataContentType())
+	request, err := buildTaskPluginRouteRequest(c)
+	require.NoError(t, err)
+	content, ok := request.Body.(map[string]any)
+	require.True(t, ok)
+	assert.Len(t, content["files"], 50)
+}
+
 func TestBuildTaskPluginRouteRequestRejectsUnsafeBodies(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -531,7 +550,7 @@ func TestBuildTaskPluginRouteRequestRejectsUnsafeBodies(t *testing.T) {
 				_, err := writer.CreateFormFile("file", fmt.Sprintf("%d.bin", i))
 				require.NoError(t, err)
 			}
-		}, errorText: "exceeds 32 files"},
+		}, errorText: "exceeds 64 files"},
 		{name: "invalid UTF-8 field", build: func(t *testing.T, writer *multipart.Writer) {
 			part, err := writer.CreateFormField("field")
 			require.NoError(t, err)
